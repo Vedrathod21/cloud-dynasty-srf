@@ -1,0 +1,50 @@
+{
+  "project_code": "SRF-001",
+  "document": "India Satellite Communication Regulatory Compliance Pack (Milestone 9)",
+  "zero_rf_policy": "Software emulation only until all 5 mandatory Indian statutory clearances are marked cleared and countersigned.",
+  "authorized_terminal_options": [
+    {
+      "option": "Commercial LEO Partner (GMPCS)",
+      "examples": ["OneWeb India", "Jio Satellite Communications (SES)"],
+      "use_case": "Primary remote gateway backhaul under licensed Indian GMPCS entity"
+    },
+    {
+      "option": "Captive VSAT CUG",
+      "examples": ["ISRO GSAT Ku-Band / Approved Indian VSAT Operator"],
+      "use_case": "Fallback high-availability emergency link for humanitarian/disaster relief stations"
+    }
+  ],
+  "regulatory_gates": [
+    {
+      "gate_id": "dot_authorisation",
+      "authority": "Department of Telecommunications (DoT)",
+      "statute": "Telecommunications Act 2023 & 2026 Authorisation Rules",
+      "filing_portal": "Saral Sanchar",
+      "status": "in_review"
+    },
+    {
+      "gate_id": "wpc_spectrum_eta",
+      "authority": "Wireless Planning & Coordination (WPC) Wing",
+      "requirement": "Frequency Assignment, SACFA Siting Clearance, Wireless Operating Licence (WOL), Equipment Type Approval (ETA)",
+      "status": "pending"
+    },
+    {
+      "gate_id": "inspace_clearance",
+      "authority": "IN-SPACe",
+      "requirement": "Non-Indian LEO Constellation & Ground Station Space Activity Authorisation",
+      "status": "pending"
+    },
+    {
+      "gate_id": "mha_security_gateway",
+      "authority": "Ministry of Home Affairs (MHA) / DoT Security",
+      "requirement": "Indian Gateway Locality, Lawful Interception Monitoring Readiness & Security Audit",
+      "status": "pending"
+    },
+    {
+      "gate_id": "trai_nocc_carrier",
+      "authority": "TRAI / Network Operations Control Centre (NOCC)",
+      "requirement": "SCN Authorisation Compliance & NOCC Carrier Plan Sign-Off prior to live RF transmit",
+      "status": "pending"
+    }
+  ]
+}

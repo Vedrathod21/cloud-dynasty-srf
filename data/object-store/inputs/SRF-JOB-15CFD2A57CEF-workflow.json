@@ -1,0 +1,19 @@
+{
+  "job_id": "SRF-JOB-15CFD2A57CEF",
+  "model_id": "wan2.1-i2v-14b",
+  "model_staged_on_nvme": true,
+  "workflow_manifest": {
+    "pipeline": "Wan2.1 / SVD + FFmpeg AV1 Satellite Packager",
+    "worker": "own-gpu-02",
+    "tier": "own",
+    "gpu": "NVIDIA RTX 4090 24GB",
+    "scheduler_decision": "Own GPU available → assigned own-gpu-02 (NVIDIA RTX 4090 24GB, $0.00 cloud cost)",
+    "estimated_cost_usd": 0,
+    "frames": 96,
+    "fps": 24,
+    "codec": "av1-crf34",
+    "resolution": "320x240",
+    "prompt": "Monsoon landslide corridor drone flythrough keyframe sequence"
+  },
+  "comfyui_graph": null
+}

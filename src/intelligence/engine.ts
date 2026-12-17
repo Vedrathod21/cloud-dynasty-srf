@@ -697,9 +697,9 @@ export function runIndependentAudit(ctx: LiveSystemContext, energy: EnergyAnalys
       id: 'AUD-REG-01',
       domain: 'Quality',
       severity: 'INFORMATIONAL',
-      title: 'Zero-RF Boundary Maintained — India Satcom Licensing Required Before Live Terminal Hookup',
-      observation: 'Current LEO bridge is strictly software-emulated (compliant, zero RF emission). Live VSAT/LEO operation requires DoT, WPC, IN-SPACe, and MHA clearance.',
-      recommendation: 'Begin Saral Sanchar VSAT CUG / authorized commercial LEO partner onboarding in parallel with Milestone 7.',
+      title: 'M9 Zero-RF Statutory Interlock Active — 5-Authority India Compliance Gate Enforced',
+      observation: 'Live RF transmission is strictly software-blocked until DoT, WPC Wing, IN-SPACe, MHA, and TRAI/NOCC clearances are marked cleared in the M8–M9 Satellite Compliance Matrix.',
+      recommendation: 'Submit packages/satellite-gateway/india-satcom-compliance-pack.json via Saral Sanchar & IN-SPACe portals before connecting physical Stage 3 satcom hardware.',
       live_triggered: false,
     }
   );

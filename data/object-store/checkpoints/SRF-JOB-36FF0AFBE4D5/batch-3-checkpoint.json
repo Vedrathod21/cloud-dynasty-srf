@@ -1,0 +1,16 @@
+{
+  "job_id": "SRF-JOB-36FF0AFBE4D5",
+  "batch_id": "BATCH-03",
+  "worker_id": "cloud-h100-01",
+  "completed_frames": [
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "timestamp": "2026-12-17T07:18:35.990Z"
+}

@@ -42,6 +42,21 @@ import {
   createLeoEmulator,
 } from './satellite_gateway/linkEmulator.js';
 import {
+  ComplianceStatus,
+  attemptLiveRfTransmit,
+  blackoutFlushHistory,
+  computeLinkBudget,
+  isZeroRfInterlockCleared,
+  regulatoryGates,
+  resetRegulatoryGates,
+  resetTerminals,
+  runBlackoutPriorityFlush,
+  runFieldThermalBatteryValidation,
+  satcomTerminals,
+  triggerTerminalFailover,
+  updateRegulatoryGate,
+} from './satellite_gateway/controller.js';
+import {
   LiveSystemContext,
   buildIntelligenceOverview,
   computeEnergyIntelligence,
@@ -1849,6 +1864,277 @@ app.post('/api/v1/tests/m4-m7', (_req: Request, res: Response) => {
       throw new Error(`Budget guardrail state=${blockedJob.state}, missing scaffolds=${missingScaffolds.length}`);
     }
     return `Blocked over-budget cloud dispatch ($0.01 cap enforced) + 4/4 GPU Docker/ComfyUI/Blender/Cloud scaffolds verified`;
+  });
+
+  const passed = results.filter((r) => r.passed).length;
+  res.json({
+    passed,
+    total: results.length,
+    all_passed: passed === results.length,
+    results,
+  });
+});
+
+// --- Milestones 8–9 Satellite Gateway Operations, Link Budget & India Zero-RF Compliance APIs ---
+
+const M8_M9_SCAFFOLDS: Record<string, { label: string; milestone: string; relPath: string }> = {
+  gateway_daemon: {
+    label: 'sat-gateway-controller.mjs (Linux AOS Daemon)',
+    milestone: 'M8/M9',
+    relPath: 'packages/satellite-gateway/sat-gateway-controller.mjs',
+  },
+  link_budget: {
+    label: 'link-budget-calculator.py (Ka/Ku FSPL & Rain Fade)',
+    milestone: 'M8',
+    relPath: 'packages/satellite-gateway/link-budget-calculator.py',
+  },
+  compliance_pack: {
+    label: 'india-satcom-compliance-pack.json (DoT/WPC/IN-SPACe)',
+    milestone: 'M9',
+    relPath: 'packages/satellite-gateway/india-satcom-compliance-pack.json',
+  },
+  field_qa: {
+    label: 'field-qa-checklist.md (Thermal/Battery/RF QA)',
+    milestone: 'M9',
+    relPath: 'packages/satellite-gateway/field-qa-checklist.md',
+  },
+};
+
+app.get('/api/v1/m8-m9/status', (_req: Request, res: Response) => {
+  const sat = satEmulator.status();
+  res.json({
+    milestone_range: 'M8–M9 (Weeks 17–22)',
+    link_budget: computeLinkBudget({
+      uplink_kbps: sat.uplink_kbps,
+      downlink_kbps: sat.downlink_kbps,
+      weather: 'clear',
+    }),
+    blackout_history: blackoutFlushHistory.slice(0, 6),
+    terminals: satcomTerminals,
+    regulatory_gates: regulatoryGates,
+    zero_rf_interlock_active: !isZeroRfInterlockCleared(),
+    field_thermal_battery: runFieldThermalBatteryValidation(),
+    scaffolds: Object.entries(M8_M9_SCAFFOLDS).map(([key, meta]) => {
+      const fullPath = path.resolve(process.cwd(), meta.relPath);
+      return {
+        key,
+        ...meta,
+        exists: fs.existsSync(fullPath),
+        bytes: fs.existsSync(fullPath) ? fs.statSync(fullPath).size : 0,
+      };
+    }),
+  });
+});
+
+app.post('/api/v1/m8-m9/link-budget', (req: Request, res: Response) => {
+  const sat = satEmulator.status();
+  const report = computeLinkBudget({
+    altitude_km: req.body?.altitude_km,
+    elevation_deg: req.body?.elevation_deg,
+    weather: req.body?.weather,
+    uplink_kbps: req.body?.uplink_kbps ?? sat.uplink_kbps,
+    downlink_kbps: req.body?.downlink_kbps ?? sat.downlink_kbps,
+    pass_duration_sec: req.body?.pass_duration_sec,
+  });
+  res.json(report);
+});
+
+app.post('/api/v1/m8-m9/blackout-flush', (req: Request, res: Response) => {
+  const sat = satEmulator.status();
+  const report = runBlackoutPriorityFlush({
+    blackout_hours: req.body?.blackout_hours,
+    pass_duration_sec: req.body?.pass_duration_sec,
+    weather: req.body?.weather,
+    uplink_kbps: req.body?.uplink_kbps ?? sat.uplink_kbps,
+  });
+  pushLog(
+    `[M8 AOS Flush] Held ${report.bundles_held} bundles across ${report.blackout_hours}h blackout (saved ${report.modem_sleep_wh_saved} Wh modem sleep); drained HIGH→NORMAL→LOW (${report.bundles_flushed}/${report.bundles_held} flushed, 0 dropped)`
+  );
+  res.json({ report, history: blackoutFlushHistory.slice(0, 6) });
+});
+
+app.post('/api/v1/m8-m9/terminals/failover', (req: Request, res: Response) => {
+  const result = triggerTerminalFailover(
+    typeof req.body?.terminal_id === 'string' ? req.body.terminal_id : undefined
+  );
+  pushLog(
+    `[M9 Terminal Failover] ${result.previous_terminal} faulted → promoted ${result.active_terminal} (${result.orbit}, ${result.nominal_rtt_ms} ms RTT, Zero-RF emulated)`
+  );
+  res.json(result);
+});
+
+app.post('/api/v1/m8-m9/terminals/reset', (_req: Request, res: Response) => {
+  res.json({ terminals: resetTerminals() });
+});
+
+app.post('/api/v1/m8-m9/compliance/rf-check', (req: Request, res: Response) => {
+  const result = attemptLiveRfTransmit(
+    typeof req.body?.terminal_id === 'string' ? req.body.terminal_id : undefined
+  );
+  pushLog(`[M9 Zero-RF Interlock] ${result.message}`);
+  res.json(result);
+});
+
+app.post('/api/v1/m8-m9/compliance/reset', (_req: Request, res: Response) => {
+  const gates = resetRegulatoryGates();
+  res.json({ regulatory_gates: gates, zero_rf_interlock_active: !isZeroRfInterlockCleared() });
+});
+
+app.post('/api/v1/m8-m9/compliance/:gateId', (req: Request, res: Response) => {
+  const status = req.body?.status as ComplianceStatus;
+  if (status !== 'pending' && status !== 'in_review' && status !== 'cleared') {
+    res.status(400).json({ detail: 'status must be pending, in_review, or cleared' });
+    return;
+  }
+  const updated = updateRegulatoryGate(String(req.params.gateId), status);
+  if (!updated) {
+    res.status(404).json({ detail: 'Regulatory gate not found' });
+    return;
+  }
+  pushLog(`[M9 Compliance] ${updated.authority} gate updated to ${updated.status.toUpperCase()}`);
+  res.json({
+    gate: updated,
+    regulatory_gates: regulatoryGates,
+    zero_rf_interlock_active: !isZeroRfInterlockCleared(),
+  });
+});
+
+app.post('/api/v1/m8-m9/field-thermal', (req: Request, res: Response) => {
+  res.json(runFieldThermalBatteryValidation(req.body ?? {}));
+});
+
+app.get('/api/v1/m8-m9/scaffold/:key', (req: Request, res: Response) => {
+  const entry = M8_M9_SCAFFOLDS[String(req.params.key)];
+  if (!entry) {
+    res.status(404).json({ detail: 'Satellite gateway scaffold not found' });
+    return;
+  }
+  const fullPath = path.resolve(process.cwd(), entry.relPath);
+  if (!fs.existsSync(fullPath)) {
+    res.status(404).json({ detail: 'Scaffold file missing on disk' });
+    return;
+  }
+  res.json({
+    key: req.params.key,
+    ...entry,
+    content: fs.readFileSync(fullPath, 'utf-8'),
+  });
+});
+
+app.post('/api/v1/tests/m8-m9', (_req: Request, res: Response) => {
+  const results: Array<{ id: string; milestone: string; name: string; passed: boolean; detail: string; ms: number }> = [];
+  const check = (id: string, milestone: string, name: string, fn: () => string) => {
+    const t0 = Date.now();
+    try {
+      results.push({ id, milestone, name, passed: true, detail: fn(), ms: Math.max(1, Date.now() - t0) });
+    } catch (err) {
+      results.push({
+        id,
+        milestone,
+        name,
+        passed: false,
+        detail: err instanceof Error ? err.message : String(err),
+        ms: Math.max(1, Date.now() - t0),
+      });
+    }
+  };
+
+  check('M8-1', 'Milestone 8', 'Ka-Band LEO Link Budget, Slant Range & Monsoon Rain-Fade ACM Derating', () => {
+    const clear = computeLinkBudget({ altitude_km: 550, elevation_deg: 35, weather: 'clear' });
+    const storm = computeLinkBudget({ altitude_km: 550, elevation_deg: 35, weather: 'monsoon_storm' });
+    if (
+      !clear.link_viable ||
+      !storm.link_viable ||
+      storm.effective_margin_db >= clear.effective_margin_db ||
+      storm.effective_downlink_kbps >= clear.effective_downlink_kbps
+    ) {
+      throw new Error('Link budget ACM derating did not respond properly to monsoon rain fade');
+    }
+    return `Clear: ${clear.effective_margin_db} dB (${clear.modcod}) → Monsoon: ${storm.effective_margin_db} dB (${storm.modcod}, ${storm.effective_downlink_kbps} kbps)`;
+  });
+
+  check('M8-2', 'Milestone 8', 'Multi-Hour LEO Blackout DTN Hold & 6 W Modem Sleep Power Savings', () => {
+    const flush = runBlackoutPriorityFlush({ blackout_hours: 6, pass_duration_sec: 180, weather: 'clear' });
+    if (flush.bundles_held !== 3 || flush.bundles_dropped !== 0 || flush.modem_sleep_wh_saved < 200) {
+      throw new Error('Blackout hold or modem sleep savings failed');
+    }
+    return `Held ${flush.bundles_held} bundles across 6h blackout (0 dropped) · saved ${flush.modem_sleep_wh_saved} Wh via 6 W modem sleep`;
+  });
+
+  check('M8-3', 'Milestone 8', 'Acquisition-of-Signal (AOS) Strict Priority Drain (HIGH → NORMAL → LOW)', () => {
+    const flush = runBlackoutPriorityFlush({ blackout_hours: 4, pass_duration_sec: 180, weather: 'light_rain' });
+    const order = flush.items.map((i) => i.priority.toUpperCase()).join(' → ');
+    if (!flush.priority_order_verified || flush.bundles_flushed !== 3) {
+      throw new Error(`Unexpected priority order: ${order}`);
+    }
+    return `Drained in strict priority order (${order}) within ${flush.pass_budget_kb} KB AOS pass budget`;
+  });
+
+  check('M8-4', 'Milestone 8', 'Tight Monsoon Pass Budget Pacing (Defers Low-Priority Excess Cleanly)', () => {
+    const tight = runBlackoutPriorityFlush({
+      blackout_hours: 2,
+      pass_duration_sec: 45,
+      weather: 'monsoon_storm',
+      uplink_kbps: 128,
+    });
+    const highFlushed = tight.items[0]?.priority === 'high' && tight.items[0]?.outcome === 'flushed_on_aos';
+    const deferred = tight.items.filter((i) => i.outcome === 'deferred_next_pass').length;
+    if (!highFlushed || deferred < 1 || tight.bundles_dropped !== 0) {
+      throw new Error('Pass pacing did not prioritize HIGH and defer low-priority excess cleanly');
+    }
+    return `HIGH emergency flushed first (${tight.pass_budget_kb} KB storm budget); ${deferred} lower-priority bundle(s) safely deferred to next pass`;
+  });
+
+  check('M9-1', 'Milestone 9', 'India Zero-RF Statutory Safety Interlock (Blocks Unauthorized Live RF TX)', () => {
+    const prevStatuses = regulatoryGates.map((g) => ({ id: g.gate_id, status: g.status }));
+    resetRegulatoryGates();
+    const attempt = attemptLiveRfTransmit('term-leo-oneweb');
+    // Restore previous statuses
+    for (const p of prevStatuses) updateRegulatoryGate(p.id, p.status);
+    if (attempt.allowed || !attempt.zero_rf_interlock_active || attempt.uncleared_authorities.length !== 5) {
+      throw new Error('Zero-RF interlock failed to block live transmission with uncleared Indian regulatory gates');
+    }
+    return `Hard-blocked live RF TX (${attempt.uncleared_authorities.length}/5 authorities pending: DoT/WPC/IN-SPACe/MHA/TRAI-NOCC)`;
+  });
+
+  check('M9-2', 'Milestone 9', 'Authorized Satcom Terminal Failover (Commercial LEO → Secondary / VSAT CUG)', () => {
+    const snap = satcomTerminals.map((t) => ({ id: t.terminal_id, health: t.health }));
+    resetTerminals();
+    const f1 = triggerTerminalFailover('term-leo-oneweb');
+    const f2 = triggerTerminalFailover(f1.active_terminal);
+    // Restore original terminal states
+    for (const s of snap) {
+      const target = satcomTerminals.find((t) => t.terminal_id === s.id);
+      if (target) target.health = s.health;
+    }
+    if (f1.active_terminal !== 'term-leo-jio' || f2.active_terminal !== 'term-vsat-cug') {
+      throw new Error(`Unexpected failover chain: ${f1.active_terminal} -> ${f2.active_terminal}`);
+    }
+    return `Verified full cascade: term-leo-oneweb → ${f1.active_terminal} (MEO) → ${f2.active_terminal} (GEO VSAT CUG backup)`;
+  });
+
+  check('M9-3', 'Milestone 9', 'High-Altitude Himalayan (-15°C) Thermal & 3-Day LiFePO4 Battery Validation', () => {
+    const report = runFieldThermalBatteryValidation({
+      ambient_min_c: -15,
+      ambient_max_c: 38,
+      battery_pack_wh: 2560,
+      daily_load_wh: 620,
+      autonomy_days_target: 3,
+    });
+    if (!report.overall_pass || !report.bms_heater_active || report.cell_min_temp_c < 5) {
+      throw new Error('Field thermal/battery validation failed margin checks');
+    }
+    return `Cells held at ${report.cell_min_temp_c}°C via BMS heater; peak ${report.enclosure_peak_temp_c}°C; ${report.soc_after_autonomy_pct}% SOC left after 3 dark days`;
+  });
+
+  check('M9-4', 'Milestone 9', 'M8–M9 Satellite Gateway Daemon, Link Budget, Compliance Pack & Field QA Scaffolds', () => {
+    const missing = Object.values(M8_M9_SCAFFOLDS).filter(
+      (s) => !fs.existsSync(path.resolve(process.cwd(), s.relPath))
+    );
+    if (missing.length > 0) {
+      throw new Error(`Missing scaffolds: ${missing.map((m) => m.relPath).join(', ')}`);
+    }
+    return `4/4 M8–M9 gateway daemon, link-budget, India compliance pack & field QA files verified on disk`;
   });
 
   const passed = results.filter((r) => r.passed).length;

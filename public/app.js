@@ -130,7 +130,10 @@
     document.querySelectorAll('.view-section').forEach((sec) => {
       sec.classList.toggle('active', sec.id === `view-${viewName}`);
     });
-    if (viewName === 'satellite') loadSatellite();
+    if (viewName === 'satellite') {
+      loadSatellite();
+      loadM8M9();
+    }
     if (viewName === 'farm') {
       loadCluster();
       loadJobs();
@@ -710,6 +713,220 @@
 
   document.getElementById('btn-sat-send-up').addEventListener('click', () => transmitSat('up'));
   document.getElementById('btn-sat-send-down').addEventListener('click', () => transmitSat('down'));
+
+  // --- M8–M9 SATELLITE GATEWAY & INDIA ZERO-RF COMPLIANCE LAB ---
+  let activeM8M9ScaffoldKey = 'gateway_daemon';
+
+  function renderM8LinkBudget(b) {
+    if (!b) return;
+    document.getElementById('m8-budget-meta').textContent =
+      `Slant ${b.slant_range_km} km · Margin ${b.effective_margin_db} dB · ${b.modcod}`;
+    document.getElementById('m8-budget-readout').innerHTML = `
+      <span>FSPL ${b.fspl_downlink_db}/${b.fspl_uplink_db} dB</span>
+      <span class="meta-sep">·</span>
+      <span>Rain -${b.rain_fade_db} dB</span>
+      <span class="meta-sep">·</span>
+      <span>Eff ${b.effective_uplink_kbps}/${b.effective_downlink_kbps} kbps</span>
+      <span class="meta-sep">·</span>
+      <span class="${b.link_viable ? 'state-ok' : 'state-err'}">Pass Cap ${b.max_uplink_mb_per_pass}/${b.max_downlink_mb_per_pass} MB</span>
+    `;
+  }
+
+  function renderM8FlushReport(report) {
+    if (!report) return;
+    document.getElementById('m8-flush-body').innerHTML = (report.items || [])
+      .map(
+        (it) => `
+        <tr>
+          <td class="mono" style="font-size:0.74rem;">#${it.flush_order}</td>
+          <td class="mono ${it.priority === 'high' ? 'state-err' : it.priority === 'normal' ? 'state-warn' : 'state-info'}" style="font-size:0.74rem;">${esc(it.priority.toUpperCase())}</td>
+          <td class="mono" style="font-size:0.72rem;">${esc(it.job_id)} (${it.payload_kb} KB)</td>
+          <td class="mono ${it.outcome === 'flushed_on_aos' ? 'state-ok' : 'state-warn'}" style="font-size:0.72rem;">${it.outcome === 'flushed_on_aos' ? `● FLUSHED (${it.tx_time_sec}s)` : '○ DEFERRED NEXT PASS'}</td>
+        </tr>
+      `
+      )
+      .join('');
+  }
+
+  function renderM9TerminalsAndGates(terminals, gates, interlockActive) {
+    document.getElementById('m9-interlock-meta').innerHTML = interlockActive
+      ? '<span class="state-warn">● ZERO-RF INTERLOCK ACTIVE</span>'
+      : '<span class="state-ok">● ALL 5 GATES CLEARED</span>';
+
+    document.getElementById('m9-terminals-body').innerHTML = (terminals || [])
+      .map(
+        (t) => `
+        <tr>
+          <td class="mono" style="font-size:0.72rem;">${esc(t.terminal_id)}</td>
+          <td style="font-size:0.74rem;">${esc(t.orbit)} · ${esc(t.band)}</td>
+          <td class="mono" style="font-size:0.72rem;">${t.nominal_rtt_ms} ms</td>
+          <td class="mono ${t.health === 'active_emulated' ? 'state-ok' : t.health === 'faulted' ? 'state-err' : 'state-info'}" style="font-size:0.72rem;">${esc(t.health.toUpperCase())}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    const nextCycle = { pending: 'in_review', in_review: 'cleared', cleared: 'pending' };
+    const gatesBody = document.getElementById('m9-gates-body');
+    gatesBody.innerHTML = (gates || [])
+      .map(
+        (g) => `
+        <tr>
+          <td style="font-size:0.76rem;font-weight:500;">${esc(g.authority)}</td>
+          <td class="mono ${g.status === 'cleared' ? 'state-ok' : g.status === 'in_review' ? 'state-warn' : 'state-err'}" style="font-size:0.72rem;">${esc(g.status.toUpperCase())}</td>
+          <td>
+            <button class="preset-btn m9-gate-btn" data-gate="${esc(g.gate_id)}" data-next="${nextCycle[g.status] || 'in_review'}">
+              Mark ${nextCycle[g.status] || 'in_review'}
+            </button>
+          </td>
+        </tr>
+      `
+      )
+      .join('');
+
+    gatesBody.querySelectorAll('.m9-gate-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const res = await fetch(`/api/v1/m8-m9/compliance/${encodeURIComponent(btn.dataset.gate)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: btn.dataset.next }),
+        });
+        const data = await res.json();
+        renderM9TerminalsAndGates(terminals, data.regulatory_gates, data.zero_rf_interlock_active);
+      });
+    });
+  }
+
+  function renderM9Thermal(t) {
+    if (!t) return;
+    document.getElementById('m9-thermal-meta').innerHTML = t.overall_pass
+      ? `<span class="state-ok">● PASS (${t.soc_after_autonomy_pct}% SOC left)</span>`
+      : `<span class="state-err">✖ MARGIN EXCEEDED</span>`;
+    document.getElementById('m9-thermal-output').textContent = [
+      `Site: ${t.site_profile}`,
+      `Ambient: ${t.ambient_min_c}°C to +${t.ambient_max_c}°C | Cell Min: +${t.cell_min_temp_c}°C | Enclosure Peak: ${t.enclosure_peak_temp_c}°C`,
+      `Battery: ${t.battery_pack_wh} Wh LiFePO4 | Effective Daily Load: ${t.daily_load_wh} Wh/d | ${t.autonomy_days_target}d Dark SOC: ${t.soc_after_autonomy_pct}%`,
+      ...t.notes.map((n) => `• ${n}`),
+    ].join('\n');
+  }
+
+  async function loadM8M9ScaffoldSource(key) {
+    activeM8M9ScaffoldKey = key;
+    document.querySelectorAll('#m8m9-scaffold-tabs .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.key === key);
+    });
+    const res = await fetch(`/api/v1/m8-m9/scaffold/${encodeURIComponent(key)}`);
+    const data = await res.json();
+    document.getElementById('m8m9-scaffold-code').textContent = `// ${data.relPath}\n\n${data.content || ''}`;
+  }
+
+  async function loadM8M9() {
+    const res = await fetch('/api/v1/m8-m9/status');
+    const data = await res.json();
+    const cleared = (data.regulatory_gates || []).filter((g) => g.status === 'cleared').length;
+    document.getElementById('m8m9-meta').textContent =
+      `${data.milestone_range} · Zero-RF Interlock ${data.zero_rf_interlock_active ? 'LOCKED (Emulation Only)' : 'CLEARED'} · ${cleared}/${(data.regulatory_gates || []).length} Indian gates cleared`;
+
+    renderM8LinkBudget(data.link_budget);
+    if (data.blackout_history && data.blackout_history.length > 0) {
+      renderM8FlushReport(data.blackout_history[0]);
+    }
+    renderM9TerminalsAndGates(data.terminals, data.regulatory_gates, data.zero_rf_interlock_active);
+    renderM9Thermal(data.field_thermal_battery);
+
+    const tabsEl = document.getElementById('m8m9-scaffold-tabs');
+    tabsEl.innerHTML = (data.scaffolds || [])
+      .map(
+        (s) =>
+          `<button type="button" class="seg-btn ${s.key === activeM8M9ScaffoldKey ? 'active' : ''}" data-key="${esc(s.key)}">${esc(s.milestone)} · ${esc(s.label.split(' ')[0])}</button>`
+      )
+      .join('');
+    tabsEl.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => loadM8M9ScaffoldSource(btn.dataset.key));
+    });
+    loadM8M9ScaffoldSource(activeM8M9ScaffoldKey);
+  }
+
+  document.getElementById('btn-m8-calc-budget').addEventListener('click', async () => {
+    const res = await fetch('/api/v1/m8-m9/link-budget', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        weather: document.getElementById('m8-weather').value,
+        elevation_deg: Number(document.getElementById('m8-elevation').value),
+      }),
+    });
+    renderM8LinkBudget(await res.json());
+  });
+
+  document.getElementById('btn-m8-blackout-flush').addEventListener('click', async () => {
+    const res = await fetch('/api/v1/m8-m9/blackout-flush', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        blackout_hours: Number(document.getElementById('m8-blackout-hrs').value),
+        weather: document.getElementById('m8-weather').value,
+      }),
+    });
+    const data = await res.json();
+    if (data.report) renderM8FlushReport(data.report);
+    loadMesh();
+  });
+
+  document.getElementById('btn-m9-failover').addEventListener('click', async () => {
+    await fetch('/api/v1/m8-m9/terminals/failover', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    loadM8M9();
+    loadMesh();
+  });
+
+  document.getElementById('btn-m9-term-reset').addEventListener('click', async () => {
+    await fetch('/api/v1/m8-m9/terminals/reset', { method: 'POST' });
+    loadM8M9();
+  });
+
+  document.getElementById('btn-m9-rf-check').addEventListener('click', async () => {
+    const res = await fetch('/api/v1/m8-m9/compliance/rf-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const data = await res.json();
+    document.getElementById('sat-events').textContent = `[M9 RF INTERLOCK] ${data.message}\n` + document.getElementById('sat-events').textContent;
+  });
+
+  document.getElementById('btn-m9-thermal-run').addEventListener('click', async () => {
+    const res = await fetch('/api/v1/m8-m9/field-thermal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ambient_min_c: Number(document.getElementById('m9-amb-min').value),
+        battery_pack_wh: Number(document.getElementById('m9-bat-wh').value),
+      }),
+    });
+    renderM9Thermal(await res.json());
+  });
+
+  document.getElementById('btn-run-m8m9-qa').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-run-m8m9-qa');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/v1/tests/m8-m9', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('m8m9-qa-body').innerHTML = data.results
+        .map(
+          (r) => `
+          <tr>
+            <td class="mono">${esc(r.id)}</td>
+            <td class="mono">${esc(r.milestone)}</td>
+            <td style="font-weight:500;">${esc(r.name)}</td>
+            <td class="mono ${r.passed ? 'state-ok' : 'state-err'}">${r.passed ? '● PASS' : '✖ FAIL'}</td>
+            <td class="mono">${r.ms} ms</td>
+            <td class="mono" style="font-size:0.76rem;color:var(--text-secondary);">${esc(r.detail)}</td>
+          </tr>
+        `
+        )
+        .join('');
+      loadM8M9();
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // --- VIEW 3: HYBRID OWN + CLOUD GPU RENDER FARM ---
   async function setWorkerState(workerId, status) {

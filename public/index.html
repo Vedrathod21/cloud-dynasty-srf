@@ -242,6 +242,116 @@
           </div>
         </div>
       </div>
+
+      <!-- MILESTONES 8–9 SATELLITE GATEWAY, LINK BUDGET & INDIA ZERO-RF COMPLIANCE LAB -->
+      <div class="panel" style="margin-top:20px;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Milestones 8–9 Satellite Gateway &amp; India Regulatory Readiness Lab</h2>
+            <div class="meta-line" id="m8m9-meta">Loading M8–M9 link budget, terminal failover, and Zero-RF compliance state...</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary btn-sm" id="btn-run-m8m9-qa">Run M8–M9 Suite (8 Tests)</button>
+            <button class="btn btn-secondary btn-sm" id="btn-m9-rf-check">Test Zero-RF Interlock</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:16px;">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Milestone</th><th>Verification Check</th><th>Status</th><th>Runtime</th><th>Evidence</th></tr>
+            </thead>
+            <tbody id="m8m9-qa-body">
+              <tr><td colspan="6" style="color:var(--text-muted);">Click "Run M8–M9 Suite (8 Tests)" to verify Ka-band rain-fade ACM link budget, multi-hour LEO blackout hold + 6 W sleep savings, strict HIGH→NORMAL→LOW AOS flush, Zero-RF statutory interlock, terminal failover, and -15°C Himalayan battery/thermal validation.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="two-col" style="margin-bottom:16px;">
+          <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.88rem;">M8 · Ka/Ku Link Budget &amp; Blackout AOS Priority Flush</strong>
+              <span class="meta-line mono" id="m8-budget-meta">550 km LEO</span>
+            </div>
+            <div class="field-row-3" style="margin-bottom:10px;">
+              <select id="m8-weather">
+                <option value="clear" selected>Clear Sky (0.4 dB)</option>
+                <option value="light_rain">Light Rain (3.2 dB)</option>
+                <option value="monsoon_storm">Monsoon Storm (9.8 dB)</option>
+              </select>
+              <select id="m8-elevation">
+                <option value="20">20° Low Pass</option>
+                <option value="35" selected>35° Mid Pass</option>
+                <option value="60">60° Overhead</option>
+              </select>
+              <select id="m8-blackout-hrs">
+                <option value="4" selected>4h Blackout</option>
+                <option value="8">8h Blackout</option>
+                <option value="12">12h Blackout</option>
+              </select>
+            </div>
+            <div class="btn-group" style="margin-bottom:10px;">
+              <button class="btn btn-secondary btn-sm" id="btn-m8-calc-budget">Recalc Link Budget</button>
+              <button class="btn btn-primary btn-sm" id="btn-m8-blackout-flush">Run Blackout → AOS Flush</button>
+            </div>
+            <div class="meta-line mono" id="m8-budget-readout" style="margin-bottom:10px;font-size:0.74rem;"></div>
+            <div class="table-wrap" style="max-height:170px;overflow-y:auto;">
+              <table>
+                <thead><tr><th>#</th><th>Priority</th><th>Job / Size</th><th>AOS Outcome</th></tr></thead>
+                <tbody id="m8-flush-body">
+                  <tr><td colspan="4" style="color:var(--text-muted);">Run a blackout flush to observe strict HIGH → NORMAL → LOW burst ordering.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.88rem;">M9 · Authorized Satcom Terminals &amp; Zero-RF Compliance</strong>
+              <span class="meta-line mono" id="m9-interlock-meta">INTERLOCK ACTIVE</span>
+            </div>
+            <div class="btn-group" style="margin-bottom:10px;">
+              <button class="btn btn-danger btn-sm" id="btn-m9-failover">Simulate Terminal Fault</button>
+              <button class="btn btn-secondary btn-sm" id="btn-m9-term-reset">Reset Terminals</button>
+            </div>
+            <div class="table-wrap" style="margin-bottom:10px;">
+              <table>
+                <thead><tr><th>Terminal</th><th>Orbit / Band</th><th>RTT</th><th>Health</th></tr></thead>
+                <tbody id="m9-terminals-body"></tbody>
+              </table>
+            </div>
+            <div class="table-wrap" style="max-height:165px;overflow-y:auto;">
+              <table>
+                <thead><tr><th>Authority</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="m9-gates-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.88rem;">M9 · High-Altitude Thermal &amp; LiFePO4 Stress Validator</strong>
+              <span class="meta-line mono" id="m9-thermal-meta">Spiti Valley -15°C</span>
+            </div>
+            <div class="field-row-3" style="margin-bottom:10px;">
+              <input id="m9-amb-min" type="number" value="-15" min="-40" max="20" title="Min Ambient °C" />
+              <input id="m9-bat-wh" type="number" value="2560" min="500" max="20000" title="Battery Wh" />
+              <button class="btn btn-secondary btn-sm" id="btn-m9-thermal-run">Validate</button>
+            </div>
+            <pre class="log-box" id="m9-thermal-output" style="max-height:175px;">Loading thermal &amp; battery validation...</pre>
+          </div>
+
+          <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.88rem;">M8–M9 · Satellite Gateway &amp; Compliance Scaffolds</strong>
+              <div class="segmented" id="m8m9-scaffold-tabs" style="overflow-x:auto;max-width:100%;"></div>
+            </div>
+            <pre class="log-box" id="m8m9-scaffold-code" style="max-height:175px;">Select a satellite gateway daemon, link budget, compliance pack, or QA checklist above.</pre>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- VIEW 3: HYBRID OWN + CLOUD GPU RENDER FARM (M4–M7) -->

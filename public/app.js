@@ -176,7 +176,7 @@
       id: 6,
       short: 'Phase 6',
       title: 'Production-Ready Ecosystem',
-      milestones: 'Milestone M10 · Verified 6/6 Tests (38/38 Total)',
+      milestones: 'Milestone M10 · Verified 6/6 Tests (48/48 Total)',
       items: ['4-region federated ground stations (Bengaluru, Leh, Singapore, Svalbard)', 'Predictive Contact-Graph Routing (CGR) with 10 Gbps OISL failover', 'Zero-Trust PKI revocation & hardened compliance', 'Autonomous cost / latency / carbon workload placement', 'Kubernetes & Spot GPU elastic scaling', 'Commercial & remote-community deployment documentation'],
     },
   ];
@@ -2307,7 +2307,7 @@
       ['13', 'Security & E2EE Framework', 'M1 Root CA/CRL Live'],
       ['14', 'Monitoring Dashboard', 'Prometheus /metrics'],
       ['15', 'Hardware Bill of Materials', '3-Stage BOM Ready'],
-      ['16', 'Testing & QA Reports', '38/38 Suite Passing'],
+      ['16', 'Testing & QA Reports', '48/48 Suite Passing'],
       ['17', 'Deployment Documentation', '16/16 Scaffolds Live'],
       ['18', 'Satcom Integration Spec', 'M9 5-Authority Pack'],
       ['19', 'Global Space CGR & OISL', 'M10 Multi-Region Live'],

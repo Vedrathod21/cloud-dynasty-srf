@@ -1,0 +1,1917 @@
+🛰️ SNEAKERNET RENDER FARM
+
+Complete Master Engineering Blueprint – Research Prototype & Future Space Network
+
+Offline-to-Satellite Distributed AI Computing Network
+
+Project Codename: SRF-001
+
+Project Vision:
+
+Build a complete Offline-First, Phone-to-Phone Store-and-Forward, Satellite-Connected Distributed AI Rendering Ecosystem that enables high-end AI image generation, AI video generation, 3D rendering and heavy computational workloads in remote areas without conventional internet connectivity.
+
+Selected Project Configuration:
+
+- Platform: Android + Linux Devices
+- Render Infrastructure: Hybrid Own GPU + Cloud GPU
+- Generation Capabilities: AI Images + AI Videos + 3D Rendering
+- Development Target: Research Prototype + Future Space Network
+- Networking Architecture: Wireless Mesh + Delay-Tolerant Networking
+- Satellite Architecture: Satellite-Capable Gateway + Authorized Satellite Connectivity
+- Compute Architecture: Distributed Ground GPU/CPU Render Farm
+
+---
+
+1. PROJECT OBJECTIVES
+
+The primary objective is to develop an intelligent distributed computing ecosystem that allows remote users to submit heavy AI generation jobs without requiring conventional internet connectivity at the user end.
+
+The system must:
+
+1. Connect Android phones and Linux devices.
+2. Create local phone-to-phone wireless networks.
+3. Support Bluetooth and Wi-Fi Direct communication.
+4. Transfer large files using store-and-forward architecture.
+5. Automatically route jobs through intermediate devices.
+6. Store jobs safely when connectivity is unavailable.
+7. Connect local mesh networks to satellite-capable gateways.
+8. Transmit jobs through authorized satellite infrastructure.
+9. Access ground-based GPU/CPU render farms.
+10. Support both owned GPU servers and cloud GPU providers.
+11. Generate AI images, AI videos and 3D renders.
+12. Compress and package generated results.
+13. Return results through the same communication ecosystem.
+14. Recover automatically from interrupted connections.
+15. Support future multi-region and space-network expansion.
+
+---
+
+2. ADVANCED MASTER SNEAKERNET RENDER FARM DEVELOPMENT TEAM
+
+Team 1: Advanced Master Sneakernet Architecture Team 📡
+
+Roles:
+
+- Distributed Systems Architect
+- System Architecture Engineer
+- Edge Computing Architect
+- Offline-First Systems Engineer
+- Distributed Computing Engineer
+- Network Topology Architect
+- Fault-Tolerant Systems Engineer
+- Data Flow Architect
+- End-to-End Infrastructure Architect
+- System Integration Engineer
+
+Core Expertise:
+
+Complete system architecture, distributed workloads, offline computing, hybrid mesh networks, satellite-ground infrastructure, fault tolerance, scalable architecture and system integration.
+
+Team 2: Advanced Master Wireless Mesh Networking Team 📶
+
+Roles:
+
+- Bluetooth Communication Engineer
+- Bluetooth Low Energy Specialist
+- Wi-Fi Direct Engineer
+- Wi-Fi Aware Specialist
+- Wi-Fi Mesh Network Engineer
+- Peer-to-Peer Networking Engineer
+- MANET Specialist
+- Delay-Tolerant Networking Engineer
+- Store-and-Forward Protocol Engineer
+- Network Routing Engineer
+- Device Discovery Engineer
+- Network Security Engineer
+- Bandwidth Optimization Specialist
+- Offline Synchronization Engineer
+
+Core Expertise:
+
+Phone-to-phone connectivity, automatic device discovery, wireless data transfer, multi-hop networking, intermittent connectivity, store-and-forward delivery, network recovery and offline communication.
+
+Team 3: Advanced Master Satellite Communication Team 🛰️
+
+Roles:
+
+- Satellite Communication Engineer
+- Space Network Architect
+- Ground Station Engineer
+- Satellite Modem Specialist
+- RF Communication Engineer
+- Antenna Design Engineer
+- LEO Satellite Systems Specialist
+- Satellite Internet Integration Engineer
+- Space-to-Ground Link Engineer
+- Uplink/Downlink Protocol Engineer
+- Delay-Tolerant Satellite Networking Specialist
+- Link Budget Analyst
+- Spectrum & Frequency Specialist
+- Satellite Communication Security Engineer
+
+Core Expertise:
+
+Satellite uplink/downlink, LEO communication, ground stations, RF systems, antenna integration, intermittent satellite connectivity, data transmission and space-to-ground networking.
+
+Team 4: Advanced Master AI & GPU Render Farm Team 🎨
+
+Roles:
+
+- AI Infrastructure Architect
+- GPU Computing Engineer
+- GPU Cluster Engineer
+- Distributed Rendering Engineer
+- AI Model Deployment Engineer
+- Generative AI Engineer
+- Image Generation Specialist
+- Video Generation Specialist
+- Diffusion Model Engineer
+- Large Language Model Engineer
+- CUDA Programming Engineer
+- TensorRT Optimization Engineer
+- PyTorch Engineer
+- ComfyUI Workflow Specialist
+- Blender Rendering Specialist
+- 3D Rendering Pipeline Engineer
+- GPU Resource Scheduling Engineer
+- Model Quantization Specialist
+- AI Inference Optimization Engineer
+
+Core Expertise:
+
+AI image generation, AI video generation, 3D rendering, animation, GPU/CPU workload distribution, distributed inference, model optimization, batch processing and GPU memory management.
+
+Team 5: Advanced Master Distributed Job Management Team ⚙️
+
+Roles:
+
+- Distributed Job Scheduler Engineer
+- Task Queue Architect
+- Workload Orchestration Engineer
+- Job Distribution Specialist
+- Task Chunking Engineer
+- Checkpoint & Recovery Engineer
+- Priority Scheduling Specialist
+- Resource Allocation Engineer
+- Compute Node Manager
+- Job Tracking Engineer
+- Distributed Database Engineer
+- Result Aggregation Engineer
+- Workflow Automation Engineer
+
+Core Expertise:
+
+AI job distribution, workload splitting, task queues, GPU availability detection, task assignment, interrupted-job recovery, checkpointing, result merging and automatic scheduling.
+
+Team 6: Advanced Master Mobile & Edge Computing Team 📱
+
+Roles:
+
+- Android Systems Engineer
+- Android Application Developer
+- Kotlin Developer
+- Flutter Developer
+- Mobile Network Engineer
+- Edge Computing Engineer
+- Mobile Hardware Specialist
+- ARM Architecture Engineer
+- Mobile GPU Engineer
+- On-Device AI Engineer
+- Battery Optimization Engineer
+- Background Processing Specialist
+- Mobile Storage Management Engineer
+- Device Capability Detection Engineer
+
+Core Expertise:
+
+Android-based mesh nodes, mobile applications, phone-to-phone communication, device discovery, local task management, battery-aware operation, thermal management and edge computing.
+
+Team 7: Advanced Master Backend & Cloud Infrastructure Team ☁️
+
+Roles:
+
+- Backend Systems Architect
+- Distributed Backend Engineer
+- API Development Engineer
+- Cloud Infrastructure Engineer
+- Linux Systems Engineer
+- Docker & Container Specialist
+- Kubernetes Engineer
+- GPU Server Administrator
+- Database Architect
+- Object Storage Engineer
+- Data Pipeline Engineer
+- Serverless Computing Specialist
+- Infrastructure Automation Engineer
+- Monitoring & Observability Engineer
+
+Core Expertise:
+
+Ground-based render farm, server infrastructure, containerized workloads, job APIs, GPU servers, storage, monitoring, result delivery and scalable compute infrastructure.
+
+Team 8: Advanced Master Data Compression & Transfer Optimization Team 📦
+
+Roles:
+
+- Data Compression Engineer
+- Image Compression Specialist
+- Video Encoding Engineer
+- FFmpeg Specialist
+- AV1/H.265 Encoding Specialist
+- Data Deduplication Engineer
+- Binary Serialization Engineer
+- Delta Synchronization Engineer
+- Chunking & Reassembly Engineer
+- Data Integrity Engineer
+- Bandwidth Optimization Engineer
+- Transfer Protocol Engineer
+
+Core Expertise:
+
+Large-file transfer optimization, image/video compression, resumable uploads, chunk-based transmission, data deduplication, checksums, corrupted-file recovery and compressed result delivery.
+
+Team 9: Advanced Master Cybersecurity & Trust Team 🔐
+
+Roles:
+
+- Cybersecurity Architect
+- End-to-End Encryption Engineer
+- Device Authentication Specialist
+- Public Key Infrastructure Engineer
+- Identity & Access Management Engineer
+- Secure Protocol Engineer
+- Zero Trust Security Engineer
+- Malware Analysis Specialist
+- Secure Boot Engineer
+- Data Privacy Engineer
+- Threat Modeling Specialist
+- Distributed Trust Engineer
+- Secure Storage Engineer
+
+Core Expertise:
+
+Encrypted device communication, authenticated mesh nodes, secure job execution, tamper detection, malicious node prevention, privacy, secure satellite gateways and trusted rendering infrastructure.
+
+Team 10: Advanced Master UI/UX & Product Development Team 🖥️
+
+Roles:
+
+- Product Architect
+- UI/UX Designer
+- Android UI Designer
+- Dashboard Developer
+- Mobile App Developer
+- Frontend Engineer
+- Visualization Designer
+- System Monitoring Dashboard Engineer
+- User Experience Researcher
+- Accessibility Specialist
+- Workflow Designer
+
+Core Expertise:
+
+Mobile application, mesh connection dashboard, device discovery interface, job submission, render progress, GPU monitoring, offline status, result preview and user-friendly workflows.
+
+Team 11: Advanced Master Testing, Safety & Reliability Team 🧪
+
+Roles:
+
+- Software QA Engineer
+- Network Testing Engineer
+- Distributed Systems Testing Engineer
+- Satellite Link Testing Specialist
+- Performance Testing Engineer
+- Stress Testing Engineer
+- Security Testing Engineer
+- Fault Injection Engineer
+- Hardware Compatibility Tester
+- Thermal Testing Engineer
+- Battery Performance Tester
+- Data Integrity Tester
+- Disaster Recovery Engineer
+- Reliability Engineer
+
+Core Expertise:
+
+Network disconnection testing, interrupted uploads, corrupted chunks, device failures, satellite link interruptions, GPU crashes, security validation, recovery testing and system reliability.
+
+Team 12: Advanced Master Production & Project Management Team 🚀
+
+Roles:
+
+- Chief Technology Architect
+- Technical Project Manager
+- Product Manager
+- Engineering Program Manager
+- Hardware Procurement Specialist
+- GPU Infrastructure Procurement Specialist
+- Technical Documentation Engineer
+- Deployment Engineer
+- DevOps Release Manager
+- Cost Optimization Analyst
+- Research Coordinator
+- System Integration Manager
+- Commercialization Strategist
+
+Core Expertise:
+
+Prototyping, hardware selection, system integration, development roadmap, deployment, documentation, budgeting, production and commercialization.
+
+---
+
+3. FIVE MAJOR DEPARTMENTS
+
+Department 1: Research & Innovation Department 🔬
+
+Responsibilities:
+
+- New technology research
+- Satellite communication research
+- Advanced mesh networking protocols
+- Distributed AI research
+- GPU technology research
+- AI model optimization
+- Advanced compression techniques
+- Emerging technology evaluation
+- Future system architecture research
+
+Department 2: Concept & Creative Design Department 💡
+
+Responsibilities:
+
+- Product concept development
+- System architecture planning
+- Mobile application design
+- Network topology design
+- User experience design
+- System workflow development
+- Dashboard and interface design
+- Product innovation
+- Technical concept visualization
+
+Department 3: Technical Engineering Department ⚙️
+
+Responsibilities:
+
+- Android application development
+- Bluetooth and Wi-Fi Direct integration
+- Mesh networking implementation
+- Satellite gateway integration
+- Backend development
+- Distributed job management
+- GPU infrastructure development
+- AI generation pipeline development
+- Database and storage engineering
+- System integration
+
+Department 4: Testing, Safety & Quality Department 🛡️
+
+Responsibilities:
+
+- Software quality assurance
+- Network reliability testing
+- Satellite connectivity testing
+- Security and encryption testing
+- Hardware compatibility testing
+- Performance and stress testing
+- Data integrity validation
+- Fault tolerance testing
+- Recovery and backup testing
+- System compliance and quality control
+
+Department 5: Production & Project Management Department 🚀
+
+Responsibilities:
+
+- Prototype development
+- Hardware procurement
+- GPU server deployment
+- Software release management
+- Production planning
+- Project scheduling
+- Technical documentation
+- Infrastructure deployment
+- Cost optimization
+- Commercialization and delivery
+
+---
+
+4. MASTER SYSTEM ARCHITECTURE
+
+The complete ecosystem will contain eight interconnected layers.
+
+Layer 1 – User Application Layer
+
+- Android application
+- Linux client
+- Job submission
+- Prompt interface
+- Result viewer
+- User account management
+
+Layer 2 – Device & Edge Layer
+
+- Android smartphones
+- Linux mini PCs
+- Local storage
+- Relay devices
+- Gateway devices
+
+Layer 3 – Mesh Networking Layer
+
+- Bluetooth
+- BLE
+- Wi-Fi Direct
+- Wi-Fi LAN
+- Linux mesh networking
+- Device discovery
+- Multi-hop routing
+
+Layer 4 – DTN Transport Layer
+
+- Persistent queues
+- Bundle Protocol
+- Data chunking
+- Retry management
+- Contact detection
+- Delivery acknowledgments
+- Recovery management
+
+Layer 5 – Satellite Gateway Layer
+
+- Linux gateway
+- Satellite terminal
+- Gateway controller
+- Uplink manager
+- Downlink manager
+- Secure transmission
+
+Layer 6 – Ground & Cloud Infrastructure
+
+- Own GPU servers
+- Cloud GPU providers
+- Ground infrastructure
+- Databases
+- Object storage
+- Job registry
+
+Layer 7 – AI Compute Layer
+
+- AI image generation
+- AI video generation
+- 3D rendering
+- GPU inference
+- CPU processing
+- Distributed scheduling
+
+Layer 8 – Result Delivery Layer
+
+- Output packaging
+- Compression
+- Checksum validation
+- Satellite downlink
+- Mesh forwarding
+- Original device delivery
+
+Complete Data Flow:
+
+Android Phone → Local Mesh → Linux Relay → DTN Queue → Satellite Gateway → Satellite Network → Ground Gateway → Hybrid GPU Render Farm → AI Generation → Result Compression → Satellite Downlink → Mesh Network → Original Android Phone.
+
+The return path may use different relay nodes if the original network route becomes unavailable.
+
+---
+
+5. DETAILED ENGINEERING MODULE ARCHITECTURE
+
+Module A: Android & Linux Device Ecosystem
+
+Objective: Every compatible device must be capable of functioning as an independent network node.
+
+Submodules:
+
+- Device Registration Engine
+- Device Discovery Engine
+- Node Identity Manager
+- Device Capability Detector
+- Local Job Manager
+- Local Storage Manager
+- Battery-Aware Routing
+- Background Transfer Engine
+- Network Interface Manager
+- Device Health Monitor
+- Local Result Viewer
+- Node Trust Manager
+
+Android Technologies:
+
+- Kotlin
+- Android SDK
+- Jetpack Compose
+- Room Database
+- WorkManager
+- Bluetooth APIs
+- Wi-Fi Direct APIs
+
+Linux Technologies:
+
+- Python
+- Go
+- systemd
+- NetworkManager
+- BlueZ
+- SQLite
+- Linux networking tools
+
+Design Principle:
+
+Android phones will primarily act as storage, routing and gateway nodes in the initial prototype. Linux devices will provide more powerful relay and gateway capabilities.
+
+Module B: Wireless Mesh Networking
+
+Objective: Create an offline communication network among multiple devices.
+
+Submodules:
+
+1. Bluetooth Discovery
+2. BLE Device Advertisement
+3. Wi-Fi Direct Connection Manager
+4. Linux Wi-Fi Mesh Manager
+5. Peer Authentication
+6. Node Discovery
+7. Neighbor Table
+8. Routing Table
+9. Multi-Hop Forwarding
+10. Network Recovery
+11. Link Quality Monitoring
+12. Network Topology Manager
+
+Recommended Connectivity:
+
+- BLE for discovery and small control messages.
+- Wi-Fi Direct for high-speed nearby transfers.
+- Wi-Fi LAN for local relay and gateway communication.
+- Linux mesh networking for multi-hop communication.
+- Ethernet for ground infrastructure.
+
+Multi-hop routing will be implemented at the application/DTN layer rather than assuming every Android device automatically supports native multi-hop Wi-Fi Direct.
+
+Module C: DTN Store-and-Forward Engine
+
+Objective: Ensure that jobs and files remain safe even when the network is disconnected.
+
+Submodules:
+
+- Persistent Job Queue
+- Bundle Creation Engine
+- Bundle Identification
+- Data Chunking
+- Chunk Hash Verification
+- Persistent Storage
+- Forwarding Policy Engine
+- Contact Detection
+- Retry Manager
+- Duplicate Detection
+- Acknowledgment Manager
+- Expiration Manager
+- Delivery Confirmation
+- Reassembly Engine
+- Checkpoint & Recovery
+
+Recommended Foundation:
+
+- Bundle Protocol Version 7
+- DTN Convergence Layer
+- Persistent SQLite or suitable durable storage
+- Content Hashing
+- Resumable Chunk Transfer
+
+Example Job Metadata:
+
+{
+  "job_id": "JOB-001",
+  "chunk_id": 1,
+  "total_chunks": 4,
+  "payload_hash": "SHA256_HASH",
+  "priority": "normal",
+  "retry_count": 0,
+  "delivery_status": "pending"
+}
+
+Core Functionality:
+
+If an intermediate node disconnects, saved chunks must remain available. When connectivity returns, forwarding must resume without retransmitting verified data unnecessarily.
+
+Module D: Satellite Communication Gateway
+
+Objective: Connect local mesh networks to authorized satellite communication infrastructure.
+
+Submodules:
+
+- Satellite Gateway Controller
+- Satellite Terminal Interface
+- Link Availability Detector
+- Uplink Scheduler
+- Downlink Scheduler
+- Link Quality Monitor
+- Bandwidth Allocation Engine
+- Data Compression Gateway
+- Gateway Authentication
+- DTN Bundle Forwarder
+- Satellite Session Manager
+- Gateway Failover Manager
+
+Recommended Hardware:
+
+- Linux mini PC
+- Industrial gateway computer
+- Compatible satellite internet terminal
+- Satellite modem
+- Approved antenna system
+- Ethernet interface
+- External SSD
+- UPS or battery backup
+
+Architecture:
+
+Local Mesh → Linux Gateway → Persistent DTN Queue → Satellite Terminal → Authorized Satellite Network → Ground Station/Internet Gateway → Ground Render Farm.
+
+Development Stages:
+
+1. Simulated satellite gateway.
+2. Internet-connected Linux gateway.
+3. Authorized satellite terminal integration.
+4. DTN over supported satellite IP connectivity.
+5. Intermittent link and recovery testing.
+6. Future direct space-network research.
+
+Module E: Hybrid Ground GPU Render Farm
+
+Objective: Distribute AI generation jobs between owned GPU infrastructure and external cloud GPU services.
+
+E1. Own GPU Infrastructure
+
+Submodules:
+
+- GPU Compute Node
+- CPU Compute Node
+- GPU Driver Manager
+- CUDA Runtime Manager
+- GPU Memory Monitor
+- GPU Health Monitor
+- Thermal Management
+- Power Management
+- Local Model Storage
+- Render Worker
+- Container Runtime
+
+E2. Cloud GPU Infrastructure
+
+Submodules:
+
+- Cloud Provider Adapter
+- Cloud GPU Provisioning
+- Cloud Authentication
+- Remote Job Submission
+- Instance Management
+- Cloud Storage Integration
+- Cloud Result Download
+- Billing Monitor
+- GPU Cost Optimizer
+- Automatic Failover
+
+E3. Hybrid Compute Scheduler
+
+Responsibilities:
+
+- Analyze incoming jobs.
+- Detect GPU availability.
+- Check available VRAM.
+- Check model availability.
+- Estimate processing time.
+- Estimate cloud cost.
+- Evaluate network availability.
+- Select suitable GPU workers.
+- Monitor execution.
+- Recover failed jobs.
+
+Scheduling Policy:
+
+Situation| Execution Strategy
+Own GPU available| Own server
+Own GPU busy| Eligible cloud GPU
+Cloud too expensive| Queue job
+Model unavailable| Model staging
+Satellite disconnected| Hold in DTN queue
+Urgent job| Suitable available GPU
+Large video job| Capacity-based scheduling
+
+GPU compatibility and available VRAM must be treated as hard constraints.
+
+Module F: AI Image Generation Engine
+
+Submodules:
+
+- Image Job Parser
+- Prompt Processing
+- Model Registry
+- Model Version Manager
+- Model Download Manager
+- Diffusion Inference Engine
+- Image Resolution Manager
+- Seed Manager
+- LoRA Manager
+- ControlNet Integration
+- Workflow Executor
+- Image Post-Processing
+- Output Compression
+- Result Validator
+
+Recommended Software:
+
+- PyTorch
+- ComfyUI
+- Diffusers
+- CUDA
+- Python
+- Pillow
+- OpenCV
+
+Workflow:
+
+User Prompt → Image Job Creation → Model Selection → GPU Scheduler → Image Generation → Post Processing → Output Validation → Compressed Result.
+
+Module G: AI Video Generation Engine
+
+Submodules:
+
+- Video Job Parser
+- Video Model Registry
+- Video Workflow Manager
+- Frame Generation Engine
+- Temporal Processing Engine
+- Video Resolution Manager
+- Frame Interpolation
+- Video Upscaling
+- Audio Processing
+- Video Encoding
+- Video Compression
+- Output Verification
+
+Recommended Technologies:
+
+- PyTorch
+- ComfyUI
+- FFmpeg
+- OpenCV
+- CUDA
+- GPU Memory Optimization
+
+Workflow:
+
+Text/Image Input → Video Job Package → Model Selection → GPU Scheduler → Video Frame Generation → Temporal Processing → Video Encoding → Compressed Output.
+
+Initial implementation should execute complete video workflows on suitable individual GPU workers. Advanced frame-level distribution can be introduced later.
+
+Module H: 3D Rendering & Visualization Engine
+
+Submodules:
+
+- 3D Job Parser
+- Scene Package Manager
+- Asset Dependency Manager
+- Blender Integration
+- Render Scene Manager
+- Frame Distribution Engine
+- Render Worker
+- GPU/CPU Selection
+- Render Farm Scheduler
+- Frame Aggregation
+- Animation Encoding
+- Output Validation
+
+Recommended Software:
+
+- Blender
+- Python
+- Cycles
+- Eevee
+- FFmpeg
+- OpenImageIO
+
+Workflow:
+
+Blender Project → Scene & Asset Validation → Frame/Task Splitting → Render Queue → GPU/CPU Workers → Frame Collection → Animation Assembly → Final Video.
+
+Module I: Result Compression & Delivery
+
+Submodules:
+
+- Output Packaging
+- Result Chunking
+- Adaptive Compression
+- Image Encoder
+- Video Encoder
+- File Deduplication
+- Checksum Generator
+- Result Storage
+- Download Scheduler
+- Chunk Reassembly
+- Integrity Verification
+- Delivery Confirmation
+
+Supported Formats:
+
+- Images: PNG, JPEG, WebP, AVIF
+- Videos: MP4, H.265, AV1
+- 3D Projects: BLEND, GLB, USD
+- 3D Frames: PNG, OpenEXR
+- Metadata: JSON
+- Archives: ZIP, Zstandard
+
+Original project files and lossless outputs must be preserved when requested.
+
+Module J: Job Orchestration & Control Plane
+
+Submodules:
+
+- Job Registry
+- Job State Machine
+- Task Scheduler
+- Worker Registry
+- Node Registry
+- Queue Manager
+- Job Priority Manager
+- Job Retry Manager
+- Resource Allocation
+- Job Dependency Manager
+- Workflow Orchestrator
+- Execution Monitor
+- Result Registry
+- Audit Log
+
+Job Lifecycle:
+
+CREATED → PACKAGED → QUEUED → IN_TRANSIT → RECEIVED → SCHEDULED → RENDERING → COMPLETED → RETURNING → DELIVERED.
+
+Additional states: FAILED, EXPIRED, CANCELLED, RETRY_PENDING.
+
+Module K: Cybersecurity & Data Protection
+
+Submodules:
+
+- Device Identity
+- Device Enrollment
+- Key Management
+- Public Key Authentication
+- End-to-End Encryption
+- Bundle Authentication
+- Secure Job Packaging
+- Access Control
+- Cloud Credential Vault
+- Secure Model Registry
+- Worker Isolation
+- Container Security
+- Malware Scanning
+- Audit Logging
+- Data Retention Manager
+
+Security Requirements:
+
+1. Unique device identity.
+2. Authenticated relay nodes.
+3. Encrypted communication.
+4. Signed job metadata.
+5. Checksum-based integrity.
+6. Untrusted node verification.
+7. Isolated rendering containers.
+8. Secure cloud credentials.
+9. Data retention controls.
+10. Malicious payload validation.
+
+Module L: Monitoring & Observability
+
+Submodules:
+
+- Network Status Monitor
+- Device Status Monitor
+- Mesh Topology Visualizer
+- Satellite Link Monitor
+- GPU Utilization Monitor
+- CPU Utilization Monitor
+- Memory Monitor
+- Storage Monitor
+- Job Progress Dashboard
+- Transfer Speed Monitor
+- Error Logging
+- Cost Monitoring
+- System Alert Manager
+
+Recommended Technologies:
+
+- Prometheus
+- Grafana
+- OpenTelemetry
+- Loki
+- Node Exporter
+- NVIDIA DCGM Exporter
+
+---
+
+6. COMPLETE PHYSICAL HARDWARE ARCHITECTURE
+
+Stage 1: Research Prototype Hardware
+
+Mobile Devices:
+
+- 3–5 Android smartphones.
+- One primary user device.
+- Two or more relay devices.
+
+Linux Infrastructure:
+
+- 1–2 Linux mini PCs.
+- Ubuntu LTS.
+- Wi-Fi and Ethernet connectivity.
+- Bluetooth adapters where needed.
+
+Networking:
+
+- 1 Wi-Fi router.
+- 1 Ethernet switch.
+- BLE adapters.
+- Wi-Fi Direct-compatible Android devices.
+
+Storage:
+
+- 1–2 external SSDs.
+- Minimum 2 TB preferred for the initial GPU workstation.
+
+GPU Workstation:
+
+- Modern 8–16 core CPU.
+- 64 GB RAM.
+- NVIDIA GPU with 24 GB VRAM preferred.
+- 2 TB NVMe SSD.
+- Additional storage.
+- Quality 850–1200 W PSU sized for the actual GPU.
+- Suitable cooling.
+
+Power:
+
+- 1 UPS.
+- Surge protection.
+- Safe power distribution.
+
+Stage 2: Hybrid Production Testbed
+
+- 2–4 GPU compute workers.
+- 128–256 GB RAM per suitable server.
+- High-speed NVMe storage.
+- 10 GbE network backbone.
+- Central storage server.
+- Linux gateway.
+- Redundant power.
+- Remote cloud GPU integration.
+- Monitoring server.
+- Backup storage.
+
+Stage 3: Future Satellite-Connected Infrastructure
+
+- Industrial Linux gateway.
+- Authorized satellite terminal.
+- Compatible satellite modem.
+- Approved antenna.
+- UPS and battery backup.
+- High-capacity local storage.
+- Multi-network gateway.
+- Ground station access.
+- Redundant compute infrastructure.
+- Environmental protection.
+
+---
+
+7. SOFTWARE ARCHITECTURE & CODEBASE STRUCTURE
+
+Repository Name:
+
+Sneakernet-Render-Farm
+
+Sneakernet-Render-Farm/
+│
+├── android-client/
+│   ├── app/
+│   ├── device-discovery/
+│   ├── bluetooth-manager/
+│   ├── wifi-direct-manager/
+│   ├── local-job-manager/
+│   ├── local-storage/
+│   ├── transfer-engine/
+│   └── dashboard/
+│
+├── linux-node/
+│   ├── node-agent/
+│   ├── mesh-manager/
+│   ├── network-discovery/
+│   ├── dtn-agent/
+│   ├── storage-manager/
+│   └── gateway-controller/
+│
+├── networking/
+│   ├── protocol/
+│   ├── routing/
+│   ├── bundle-engine/
+│   ├── chunk-transfer/
+│   ├── synchronization/
+│   └── recovery/
+│
+├── satellite-gateway/
+│   ├── terminal-adapter/
+│   ├── uplink-manager/
+│   ├── downlink-manager/
+│   ├── link-monitor/
+│   └── gateway-security/
+│
+├── backend/
+│   ├── api-gateway/
+│   ├── authentication/
+│   ├── job-registry/
+│   ├── scheduler/
+│   ├── worker-registry/
+│   ├── storage-service/
+│   └── result-service/
+│
+├── render-farm/
+│   ├── worker-agent/
+│   ├── gpu-manager/
+│   ├── cloud-adapter/
+│   ├── image-engine/
+│   ├── video-engine/
+│   ├── blender-engine/
+│   └── result-processor/
+│
+├── security/
+│   ├── identity/
+│   ├── encryption/
+│   ├── key-management/
+│   ├── verification/
+│   └── audit/
+│
+├── dashboard/
+│   ├── frontend/
+│   ├── monitoring/
+│   └── analytics/
+│
+├── infrastructure/
+│   ├── docker/
+│   ├── deployment/
+│   ├── database/
+│   ├── monitoring/
+│   └── backup/
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── networking/
+│   ├── security/
+│   ├── performance/
+│   └── end-to-end/
+│
+└── documentation/
+    ├── architecture/
+    ├── protocols/
+    ├── hardware/
+    ├── api/
+    ├── security/
+    └── deployment/
+
+---
+
+8. RECOMMENDED TECHNOLOGY STACK
+
+Mobile Development:
+
+- Android SDK
+- Kotlin
+- Flutter
+- BLE
+- Wi-Fi Direct
+
+Networking:
+
+- Bluetooth
+- Wi-Fi Direct
+- MANET
+- DTN
+- Bundle Protocol Version 7
+- Store-and-Forward Architecture
+
+Backend:
+
+- Python
+- FastAPI
+- PostgreSQL
+- Redis
+- RabbitMQ
+
+AI & Rendering:
+
+- PyTorch
+- ComfyUI
+- Stable Diffusion
+- CUDA
+- TensorRT
+- Blender
+- FFmpeg
+
+Infrastructure:
+
+- Linux
+- Docker
+- Kubernetes
+- NVIDIA GPU Infrastructure
+- MinIO
+- Object Storage
+
+Security:
+
+- TLS
+- AES-256
+- Ed25519
+- Public Key Infrastructure
+- Device Authentication
+- Zero Trust Architecture
+
+Monitoring:
+
+- Prometheus
+- Grafana
+- OpenTelemetry
+- Loki
+- NVIDIA DCGM Exporter
+
+---
+
+9. INTERNAL COMMUNICATION APIS
+
+All modules must communicate through documented interfaces.
+
+A. Job Submission API
+
+POST /api/v1/jobs
+
+Example:
+
+{
+  "job_id": "SRF-JOB-001",
+  "job_type": "image_generation",
+  "priority": "normal",
+  "input": {
+    "prompt": "Futuristic city",
+    "width": 1024,
+    "height": 1024
+  },
+  "render_preferences": {
+    "quality": "high",
+    "output_format": "png"
+  },
+  "delivery": {
+    "mode": "store_and_forward",
+    "compression": "adaptive"
+  }
+}
+
+B. Node Registration API
+
+POST /api/v1/nodes/register
+
+{
+  "node_id": "SRF-NODE-001",
+  "node_type": "linux_relay",
+  "platform": "linux",
+  "capabilities": [
+    "wifi",
+    "bluetooth",
+    "storage",
+    "routing"
+  ],
+  "storage_available_gb": 500
+}
+
+C. Job Status API
+
+GET /api/v1/jobs/{job_id}/status
+
+Possible states:
+
+- CREATED
+- QUEUED
+- PACKAGED
+- IN_TRANSIT
+- RECEIVED
+- SCHEDULED
+- RENDERING
+- COMPLETED
+- RETURNING
+- DELIVERED
+- FAILED
+
+D. Worker Registration API
+
+POST /api/v1/workers/register
+
+Worker metadata:
+
+- Worker ID
+- CPU capacity
+- GPU model
+- Available VRAM
+- Available RAM
+- Available storage
+- Supported rendering engines
+- Installed model versions
+- Current workload
+- Health status
+
+E. Result Download API
+
+GET /api/v1/jobs/{job_id}/result
+
+Large files must use resumable chunk-based transfer rather than loading complete files into ordinary API responses.
+
+API Design Rule:
+
+Job submission, job status and file transport must be separate services. This will allow future satellite transport integration without redesigning the complete application.
+
+---
+
+10. INTELLIGENT HYBRID COMPUTE SCHEDULER
+
+The central scheduler must select the most suitable rendering infrastructure for every job.
+
+Decision Factors:
+
+- GPU compatibility
+- Available VRAM
+- Model availability
+- CPU capacity
+- RAM availability
+- Storage availability
+- Job deadline
+- Cloud GPU cost
+- Data transfer cost
+- Network availability
+- Queue waiting time
+- Worker reliability
+- Power availability
+
+Scheduling Strategy:
+
+1. Receive incoming job.
+2. Analyze workload requirements.
+3. Identify required model and version.
+4. Detect eligible own GPU workers.
+5. Detect eligible cloud GPU workers.
+6. Evaluate bandwidth and transfer cost.
+7. Calculate expected execution cost.
+8. Select the best eligible worker.
+9. Package and execute job.
+10. Monitor execution.
+11. Validate output.
+12. Store and deliver result.
+
+Hard hardware requirements must be checked before applying weighted scheduling scores.
+
+---
+
+11. THREE MAIN RENDERING PIPELINES
+
+Pipeline A: AI Image Generation
+
+- Prompt Processing
+- Model Selection
+- Workflow Creation
+- GPU Assignment
+- Image Generation
+- Post Processing
+- Output Validation
+- Compression
+- Delivery
+
+Initial execution strategy: One complete generation request per suitable GPU worker.
+
+Pipeline B: AI Video Generation
+
+- Video Job Parsing
+- Model Selection
+- Workflow Preparation
+- GPU Assignment
+- Frame Generation
+- Temporal Processing
+- Upscaling
+- Video Encoding
+- Output Verification
+- Compression
+- Delivery
+
+Initial execution strategy: One complete video workflow per suitable GPU worker.
+
+Pipeline C: 3D Rendering
+
+- Blender Project Validation
+- Scene Packaging
+- Asset Collection
+- Frame Splitting
+- Worker Assignment
+- Distributed Frame Rendering
+- Frame Aggregation
+- Animation Assembly
+- Output Validation
+- Delivery
+
+Independent animation frames can be distributed across multiple workers.
+
+---
+
+12. RESULT COMPRESSION & DELIVERY STRATEGY
+
+Image Formats:
+
+- PNG
+- JPEG
+- WebP
+- AVIF
+
+Video Formats:
+
+- MP4
+- H.265
+- AV1
+
+3D Formats:
+
+- BLEND
+- GLB
+- USD
+- OpenEXR
+
+Compression Features:
+
+- Adaptive Compression
+- Data Deduplication
+- Chunking
+- Checksums
+- Resumable Transfer
+- Priority Scheduling
+- Delta Synchronization
+- Output Packaging
+
+Original project files and lossless output must remain available when required by the user.
+
+---
+
+13. CYBERSECURITY & DATA PROTECTION FRAMEWORK
+
+Security Features:
+
+1. Unique device identity.
+2. Device enrollment.
+3. Authenticated relay nodes.
+4. End-to-end encrypted transport.
+5. Signed job metadata.
+6. Bundle authentication.
+7. Secure key management.
+8. Cloud credential protection.
+9. Isolated GPU workers.
+10. Malware scanning.
+11. Audit logging.
+12. User data retention controls.
+
+Important Security Principle:
+
+The network must not trust devices simply because they are connected. Every node must be authenticated and every received job must be validated.
+
+For cloud rendering, the authorized rendering worker must have access to the job payload. Sensitive workloads should use dedicated trusted infrastructure and strict data-retention policies.
+
+---
+
+14. MONITORING & OBSERVABILITY DASHBOARD
+
+The system must provide a unified dashboard containing:
+
+Network Monitoring:
+
+- Connected Devices
+- Offline Devices
+- Mesh Topology
+- Active Routes
+- Transfer Speed
+- Queue Size
+- Network Availability
+
+Satellite Monitoring:
+
+- Gateway Status
+- Link Availability
+- Uplink Status
+- Downlink Status
+- Transfer Queue
+- Link Quality
+- Gateway Health
+
+GPU Monitoring:
+
+- GPU Utilization
+- VRAM Usage
+- CPU Utilization
+- RAM Usage
+- Temperature
+- Active Jobs
+- Render Queue
+- Worker Health
+
+Project Monitoring:
+
+- Total Jobs
+- Completed Jobs
+- Failed Jobs
+- Pending Jobs
+- Average Processing Time
+- Cloud GPU Costs
+- Transfer Costs
+- Storage Consumption
+
+---
+
+15. DEVELOPMENT ROADMAP – 10 ENGINEERING MILESTONES
+
+Milestone 1: Architecture & Protocol Foundation
+
+Tasks:
+
+- System requirements document.
+- Module interfaces.
+- Device identity model.
+- Job metadata format.
+- Node communication specification.
+- DTN architecture.
+- Security threat model.
+
+Deliverable: Approved Software Architecture Document.
+
+Milestone 2: Android + Linux Connectivity
+
+Tasks:
+
+- Android application skeleton.
+- Linux node agent.
+- Bluetooth discovery.
+- Wi-Fi Direct communication.
+- Linux Wi-Fi networking.
+- Device registration.
+- Basic file transfer.
+
+Deliverable: Three Android phones and one Linux node communicating locally.
+
+Milestone 3: Store-and-Forward Engine
+
+Tasks:
+
+- Persistent queue.
+- Bundle format.
+- Chunking.
+- Hash verification.
+- Retry engine.
+- Offline storage.
+- Multi-hop forwarding.
+- Transfer recovery.
+
+Deliverable: Files can travel through intermediate nodes even when source and destination are not simultaneously connected.
+
+Milestone 4: Ground Render Farm
+
+Tasks:
+
+- GPU worker agent.
+- Job submission API.
+- Worker registration.
+- GPU resource detection.
+- Image generation integration.
+- Result storage.
+- Job state tracking.
+
+Deliverable: An offline-originated test job can be rendered on an owned GPU server.
+
+Milestone 5: AI Image Generation
+
+Tasks:
+
+- ComfyUI workflow integration.
+- Model registry.
+- Prompt packaging.
+- Image output validation.
+- Result compression.
+- Return delivery.
+
+Deliverable: Complete offline-to-render-to-offline image generation.
+
+Milestone 6: AI Video & 3D Rendering
+
+Tasks:
+
+- Video workflow integration.
+- FFmpeg processing.
+- Blender render workers.
+- Frame distribution.
+- Asset dependency management.
+- Output assembly.
+
+Deliverable: Image, video and 3D rendering support.
+
+Milestone 7: Hybrid Cloud Compute
+
+Tasks:
+
+- Cloud provider adapter.
+- GPU provisioning.
+- Remote worker management.
+- Cost tracking.
+- Job migration before execution.
+- Result synchronization.
+
+Deliverable: Own GPU and cloud GPU functioning as one logical render farm.
+
+Milestone 8: Satellite Gateway Simulation
+
+Tasks:
+
+- Linux gateway.
+- Gateway queue.
+- Satellite link emulator.
+- Variable bandwidth.
+- High latency simulation.
+- Link interruption recovery.
+
+Deliverable: Satellite-like network testing without purchasing satellite hardware.
+
+Milestone 9: Real Satellite Integration
+
+Tasks:
+
+- Authorized terminal selection.
+- Operator integration.
+- IP connectivity testing.
+- DTN integration.
+- Uplink/downlink testing.
+- Security validation.
+
+Deliverable: Real satellite-connected rendering workflow.
+
+Milestone 10: Research & Future Space Network
+
+Tasks:
+
+- Multi-region gateway architecture.
+- Advanced routing.
+- Network prediction.
+- Autonomous job scheduling.
+- Space networking research.
+- Scalability testing.
+
+Deliverable: Research-grade distributed AI computing ecosystem.
+
+---
+
+16. TESTING, SAFETY & QUALITY ASSURANCE
+
+Proposed Prototype Acceptance Targets:
+
+Test| Initial Target
+Device discovery| 30 seconds or less under test conditions
+Local transfer integrity| 100% hash verified
+Interrupted transfer| Successful resume
+Node restart| Persistent queue survives
+Duplicate bundle| No duplicate execution
+GPU worker failure| Recovery or controlled failure
+Result integrity| Matching final checksum
+Unauthorized node| Rejected
+Satellite simulation| Intermittent-link recovery
+End-to-end workflow| Successful image generation and return
+
+These are engineering targets, not guaranteed performance figures.
+
+Special Test Scenarios:
+
+1. Sender phone suddenly switches off.
+2. Relay node disconnects midway.
+3. Wi-Fi Direct connection breaks.
+4. Linux gateway restarts.
+5. Satellite link disappears for several hours.
+6. GPU worker crashes.
+7. Cloud GPU instance terminates.
+8. Render output gets corrupted.
+9. Multiple nodes forward the same bundle.
+10. Original user changes location before receiving the result.
+
+---
+
+17. POWER, STORAGE & BANDWIDTH ENGINEERING
+
+Power Management
+
+- Phone battery-aware forwarding.
+- Linux gateway UPS.
+- Graceful shutdown.
+- Job-priority-based power allocation.
+- GPU thermal protection.
+- Solar-powered gateway as future research.
+
+Storage Management
+
+- Persistent job queue.
+- Separate input and output storage.
+- Configurable storage quotas.
+- Automatic cleanup after delivery.
+- Important jobs protected from eviction.
+- Checksums and backup metadata.
+
+Bandwidth Management
+
+- Small control messages over BLE.
+- Large assets over Wi-Fi/Ethernet.
+- Chunk-based transfer.
+- Adaptive compression.
+- Priority-based queueing.
+- Satellite link rate limiting.
+- Resume from last verified chunk.
+
+Important Optimization:
+
+AI models must be preinstalled on ground GPU infrastructure wherever possible. The system should transfer job instructions and required input assets rather than repeatedly transferring huge AI models over satellite links.
+
+---
+
+18. SATELLITE NETWORKING RESEARCH STRATEGY
+
+Stage A: Terrestrial DTN
+
+- Phone-to-phone communication.
+- Linux relay nodes.
+- Persistent bundle storage.
+- Opportunistic routing.
+- Disconnection recovery.
+
+Stage B: Satellite Internet Gateway
+
+- Satellite-capable gateway.
+- IP-based satellite connectivity.
+- BPv7 over supported transport.
+- Uplink/downlink scheduling.
+- Remote render farm integration.
+
+Stage C: Advanced Space Networking
+
+- Scheduled contact windows.
+- Intermittent satellite links.
+- Predictive routing.
+- Multiple gateway coordination.
+- Multi-region ground stations.
+- Space-to-space DTN research.
+
+Important Protocol Foundation:
+
+- IETF RFC 9171 – Bundle Protocol Version 7.
+- IETF RFC 9172 – Bundle Protocol Security.
+- Android Connectivity Documentation.
+
+BPv7 supports store-carry-forward communication. Routing and forwarding policies must be implemented separately.
+
+---
+
+19. INITIAL PROTOTYPE – EXACT BUILD CONFIGURATION
+
+Project Name: SRF-001 Research Prototype
+
+Mobile Devices:
+
+- 3 Android smartphones.
+- One primary user device.
+- Two relay devices.
+
+Linux Infrastructure:
+
+- 1 Linux mini PC as relay.
+- 1 Linux workstation as gateway controller.
+- Ubuntu LTS.
+- Wi-Fi and Ethernet.
+- Bluetooth adapters where required.
+
+GPU Infrastructure:
+
+- 1 NVIDIA GPU workstation.
+- 24 GB VRAM preferred.
+- 64 GB RAM.
+- 2 TB NVMe SSD.
+
+Networking and Storage:
+
+- 1 Wi-Fi router.
+- 1 Ethernet switch.
+- 2 TB external SSD.
+- UPS.
+
+Cloud Infrastructure:
+
+- One cloud GPU provider adapter.
+- Cloud object storage.
+- Remote job execution API.
+- Usage and cost monitoring.
+
+Satellite Simulation:
+
+- Linux gateway.
+- Network delay emulator.
+- Bandwidth limiter.
+- Packet loss simulator.
+- Disconnection simulator.
+
+---
+
+20. FIRST END-TO-END SUCCESS SCENARIO
+
+The first working prototype must demonstrate this complete workflow:
+
+1. User opens the Android application.
+2. User submits an AI image generation request.
+3. Job is saved in the local persistent queue.
+4. Job transfers through Wi-Fi Direct to another phone.
+5. Second phone forwards it to a Linux relay.
+6. Linux gateway stores the job safely.
+7. When an authorized ground connection becomes available, the job reaches the GPU render farm.
+8. GPU server executes the AI image generation workflow.
+9. Generated image is compressed and packaged.
+10. Linux gateway receives the result.
+11. Result is forwarded through available relay nodes.
+12. Original Android phone receives the generated image.
+13. User can view and save the result.
+
+The entire process must support temporary disconnections and automatic transfer recovery.
+
+This first scenario does not require satellite hardware. It validates the core terrestrial system before satellite integration.
+
+---
+
+21. INDIA-BASED DEPLOYMENT & REGULATORY CONSIDERATIONS 🇮🇳
+
+Before real satellite deployment, investigate:
+
+- Applicable Department of Telecommunications requirements.
+- Authorized satellite communication service providers.
+- Approved satellite terminals.
+- WPC and spectrum requirements.
+- Relevant IN-SPACe requirements, where applicable.
+- Data protection obligations.
+- Cybersecurity requirements.
+- Cloud data residency and cross-border data handling.
+
+Initial research can use simulated satellite gateways. Real satellite transmission must only be enabled after applicable authorizations and operator integration.
+
+---
+
+22. APPROXIMATE PROJECT EXECUTION SCHEDULE
+
+Proposed Research Schedule:
+
+Period| Development Target
+Weeks 1–2| Architecture and specifications
+Weeks 3–5| Android + Linux connectivity
+Weeks 6–8| Store-and-forward engine
+Weeks 9–10| GPU render farm
+Weeks 11–12| Image generation pipeline
+Weeks 13–14| Video and 3D integration
+Weeks 15–16| Hybrid cloud integration
+Weeks 17–18| Satellite simulation
+Weeks 19–22| Full-system testing
+Future research| Real satellite integration and space networking
+
+Estimated Research Prototype Duration: Approximately 5–6 months with a small experienced engineering team, suitable hardware and access to GPU infrastructure.
+
+This is a planning estimate, not a delivery guarantee.
+
+---
+
+23. MASTER ENGINEERING TEAM ASSIGNMENT
+
+Team| Primary Responsibility
+Sneakernet Architecture| System design and integration
+Wireless Mesh Networking| Phone-to-phone network
+Satellite Communication| Gateway and space bridge
+AI & GPU Render Farm| Image, video and 3D rendering
+Distributed Job Management| Task scheduling
+Mobile & Edge Computing| Android and Linux nodes
+Backend & Cloud Infrastructure| APIs and infrastructure
+Data Compression & Transfer| Data optimization
+Cybersecurity & Trust| Encryption and authentication
+UI/UX & Product Development| Mobile app and dashboard
+Testing & Reliability| Verification and recovery
+Production & Project Management| Hardware and deployment
+
+---
+
+24. CHIEF SYSTEMS ARCHITECT – COMMAND STRUCTURE
+
+Chief Systems Architect
+
+Responsible for complete architecture, technical strategy, integration and engineering decisions.
+
+Network Director
+
+Responsible for wireless mesh networking, Bluetooth, Wi-Fi Direct, DTN and satellite communication.
+
+AI & GPU Director
+
+Responsible for AI generation, GPU infrastructure, distributed rendering and model optimization.
+
+Software Director
+
+Responsible for Android applications, Linux software, backend, APIs and databases.
+
+Cybersecurity Director
+
+Responsible for encryption, authentication, network security, data protection and trust management.
+
+Testing & Quality Director
+
+Responsible for testing, validation, reliability, performance and safety.
+
+Production & Operations Director
+
+Responsible for hardware procurement, infrastructure deployment, project execution and final delivery.
+
+---
+
+25. MASTER PROJECT DELIVERABLES
+
+The final engineering project must include:
+
+1. Complete System Architecture Document.
+2. Android Application Source Code.
+3. Linux Node Agent Source Code.
+4. Wireless Mesh Networking Engine.
+5. DTN Store-and-Forward Engine.
+6. Satellite Gateway Software.
+7. Hybrid GPU Job Scheduler.
+8. AI Image Generation Engine.
+9. AI Video Generation Engine.
+10. Blender 3D Rendering Engine.
+11. Backend APIs and Database.
+12. Cloud GPU Integration.
+13. Security and Encryption Framework.
+14. Monitoring Dashboard.
+15. Hardware Bill of Materials.
+16. Testing and Validation Reports.
+17. Deployment Documentation.
+18. Future Satellite Integration Specification.
+19. Software Development Documentation.
+20. Complete Research and Technical Reports.
+
+---
+
+26. FINAL PROJECT MISSION 🎯
+
+Build a globally scalable, offline-first, satellite-connected distributed AI rendering ecosystem that allows people in remote villages, mountains, deserts, forests, disaster zones and internet-restricted locations to submit heavy AI image, video and 3D rendering jobs using nearby mobile devices.
+
+The system must automatically transfer jobs through available phone-to-phone connections, store data when connectivity is unavailable, forward workloads through connected gateways, use authorized satellite infrastructure to reach ground-based GPU render farms, process the jobs and return compressed results through the same communication ecosystem.
+
+ULTIMATE VISION
+
+"NO TRADITIONAL INTERNET REQUIRED AT THE USER END — CONNECTED DEVICES FORM A MESH, THE SATELLITE PROVIDES THE SPACE BRIDGE, AND THE GROUND GPU RENDER FARM PROVIDES SCALABLE HIGH-PERFORMANCE AI COMPUTING."
+
+CORE ENGINEERING PHILOSOPHY
+
+"COMPUTE CAN BE CENTRALIZED, BUT CONNECTIVITY DOES NOT HAVE TO BE."
+
+FINAL DEVELOPMENT PRIORITY
+
+The first development milestone must be:
+
+One Android phone → Two relay nodes → One Linux gateway → One GPU render server → Generated image → Original Android phone.
+
+The complete workflow must continue to work despite temporary network disconnections.
+
+After validating this milestone, the project will expand into:
+
+- AI video generation.
+- Distributed 3D rendering.
+- Hybrid cloud GPU infrastructure.
+- Advanced DTN routing.
+- Satellite gateway integration.
+- Multi-region distributed rendering.
+- Future space-based networking research.
+
+PROJECT ID: SRF-001
+
+PROJECT NAME: SNEAKERNET RENDER FARM
+
+PROJECT CATEGORY: Distributed Computing + Offline Networking + Satellite Communication + Generative AI + GPU Infrastructure
+
+DEVELOPMENT GOAL: Research Prototype → Working MVP → Hybrid Production System → Satellite-Connected Ecosystem → Future Space Network.

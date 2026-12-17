@@ -9,6 +9,8 @@
     satellite: null,
     jobs: [],
     cluster: null,
+    intelligence: null,
+    intelSubtab: 'graph',
   };
 
   const PRESETS = {
@@ -134,6 +136,7 @@
       loadJobs();
     }
     if (viewName === 'security') renderSecurityView();
+    if (viewName === 'intelligence') loadIntelligence();
   }
 
   document.querySelectorAll('.nav-link').forEach((btn) => {
@@ -1026,7 +1029,336 @@
     renderSecurityView();
   });
 
-  // --- VIEW 5: MASTER BLUEPRINT ---
+  // --- VIEW 5: CLOUD DYNASTY INTELLIGENCE LAB (CD-UMPI-001) ---
+  function severityClass(sev) {
+    const up = String(sev || '').toUpperCase();
+    if (up === 'CRITICAL' || up === 'HIGH') return 'state-err';
+    if (up === 'MEDIUM') return 'state-warn';
+    if (up === 'LOW') return 'state-ok';
+    return 'state-info';
+  }
+
+  function switchIntelSubtab(tabName) {
+    state.intelSubtab = tabName;
+    document.querySelectorAll('#intel-subtabs .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.subtab === tabName);
+    });
+    document.querySelectorAll('.intel-subpanel').forEach((panel) => {
+      panel.style.display = panel.id === `intel-panel-${tabName}` ? '' : 'none';
+    });
+  }
+
+  document.querySelectorAll('#intel-subtabs .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchIntelSubtab(btn.dataset.subtab));
+  });
+
+  function renderKnowledgeGraphSvg(kg) {
+    const el = document.getElementById('intel-kg-svg');
+    if (!kg || !kg.nodes) return;
+    const byId = Object.fromEntries(kg.nodes.map((n) => [n.id, n]));
+    const colStyle = {
+      profession: { stroke: '#f59e0b', fill: '#15120c', text: '#fbbf24' },
+      technology: { stroke: '#38bdf8', fill: '#0b1622', text: '#7dd3fc' },
+      module: { stroke: '#34d399', fill: '#0a1914', text: '#6ee7b7' },
+      deliverable: { stroke: '#e2e8f0', fill: '#141b29', text: '#edf2f8' },
+    };
+
+    const edgesSvg = (kg.edges || [])
+      .map((e) => {
+        const a = byId[e.from];
+        const b = byId[e.to];
+        if (!a || !b) return '';
+        const x1 = a.x + 84;
+        const x2 = b.x - 84;
+        const cx = (x1 + x2) / 2;
+        return `<path d="M ${x1} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${x2} ${b.y}" fill="none" stroke="#2d3b54" stroke-width="1.4" />`;
+      })
+      .join('');
+
+    const nodesSvg = kg.nodes
+      .map((n) => {
+        const st = colStyle[n.group] || colStyle.module;
+        return `
+          <g>
+            <rect x="${n.x - 84}" y="${n.y - 18}" width="168" height="36" rx="4"
+              fill="${st.fill}" stroke="${st.stroke}" stroke-width="1.3" />
+            <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="${st.text}"
+              font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500">
+              ${esc(n.label)}
+            </text>
+          </g>
+        `;
+      })
+      .join('');
+
+    el.innerHTML = `
+      <svg viewBox="0 0 920 376" role="img" aria-label="Cloud Dynasty Knowledge Graph">
+        <rect width="920" height="376" fill="#080b12" />
+        <text x="105" y="20" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">PROFESSIONS</text>
+        <text x="345" y="20" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">TECHNOLOGIES</text>
+        <text x="590" y="20" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">SYSTEM MODULES</text>
+        <text x="810" y="20" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">DELIVERABLES</text>
+        ${edgesSvg}
+        ${nodesSvg}
+      </svg>
+    `;
+  }
+
+  function renderEnergySection(energy) {
+    if (!energy) return;
+    document.getElementById('en-jobs').value = energy.inputs.daily_jobs;
+    document.getElementById('en-sun').value = energy.inputs.peak_sun_hours;
+    document.getElementById('en-autonomy').value = energy.inputs.autonomy_days;
+    document.getElementById('en-sat-hrs').value = energy.inputs.sat_active_hours_per_day;
+    document.getElementById('en-gw-w').value = energy.inputs.gateway_watts;
+    document.getElementById('en-sat-w').value = energy.inputs.sat_modem_watts;
+    document.getElementById('en-gpu-w').value = energy.inputs.own_gpu_tdp_watts;
+    document.getElementById('en-kwh').value = energy.inputs.electricity_usd_per_kwh;
+
+    document.getElementById('intel-energy-kpis').innerHTML = `
+      <div class="kpi-cell">
+        <div class="kpi-label">Off-Grid Solar Array</div>
+        <div class="kpi-value">${energy.recommended_solar_wp}<span class="kpi-unit">Wp</span></div>
+        <div class="kpi-sub">${energy.field_gateway_daily_wh} Wh/day gateway load</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">LiFePO4 Battery Bank</div>
+        <div class="kpi-value">${energy.recommended_lifepo4_ah_12v}<span class="kpi-unit">Ah</span></div>
+        <div class="kpi-sub">${energy.recommended_battery_wh} Wh @ 12.8V (${energy.inputs.autonomy_days}d reserve)</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Ground GPU Electricity</div>
+        <div class="kpi-value">$${energy.ground_electricity_daily_usd.toFixed(2)}<span class="kpi-unit">/day</span></div>
+        <div class="kpi-sub">${energy.ground_gpu_daily_kwh} kWh · vs $${energy.cloud_equivalent_daily_usd.toFixed(2)} cloud</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Peak GPU Cooling Load</div>
+        <div class="kpi-value">${energy.cooling_btu_per_hour}<span class="kpi-unit">BTU/hr</span></div>
+        <div class="kpi-sub">Est. ${energy.estimated_daily_co2_kg} kg CO₂/day grid</div>
+      </div>
+    `;
+
+    const maxWh = Math.max(1, ...energy.breakdown.map((b) => b.daily_wh));
+    const bars = energy.breakdown
+      .map((b, i) => {
+        const y = 26 + i * 40;
+        const barW = Math.max(14, Math.round((b.daily_wh / maxWh) * 460));
+        const fill = i === 3 ? '#f59e0b' : '#38bdf8';
+        return `
+          <text x="16" y="${y + 15}" fill="#cbd5e1" font-family="IBM Plex Sans, sans-serif" font-size="11">${esc(b.subsystem)}</text>
+          <rect x="278" y="${y + 2}" width="${barW}" height="18" rx="3" fill="${fill}" fill-opacity="0.78" />
+          <text x="${288 + barW}" y="${y + 15}" fill="#edf2f8" font-family="IBM Plex Mono, monospace" font-size="10.5">${b.daily_wh} Wh/d (${b.avg_watts} W avg)</text>
+        `;
+      })
+      .join('');
+
+    document.getElementById('intel-energy-svg').innerHTML = `
+      <svg viewBox="0 0 880 194" role="img" aria-label="Daily Energy Consumption Breakdown">
+        <rect width="880" height="194" fill="#080b12" />
+        <text x="16" y="16" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">
+          ESTIMATED DAILY ENERGY BUDGET BY SUBSYSTEM (BLUE = OFF-GRID SOLAR FIELD · AMBER = GROUND GPU FARM)
+        </text>
+        ${bars}
+      </svg>
+    `;
+
+    document.getElementById('intel-energy-body').innerHTML = energy.breakdown
+      .map(
+        (b) => `
+        <tr>
+          <td style="font-weight:500;">${esc(b.subsystem)}</td>
+          <td class="mono">${b.avg_watts} W</td>
+          <td class="mono">${b.daily_wh} Wh</td>
+          <td style="color:var(--text-secondary);">${esc(b.notes)}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    document.getElementById('intel-energy-assumptions').textContent = energy.assumptions
+      .map((a, idx) => `${idx + 1}. ${a}`)
+      .join('\n');
+  }
+
+  function renderAuditSection(audit) {
+    if (!audit) return;
+    document.getElementById('intel-audit-counts').textContent =
+      `CRITICAL ${audit.counts.CRITICAL} · HIGH ${audit.counts.HIGH} · MEDIUM ${audit.counts.MEDIUM} · LOW ${audit.counts.LOW} · INFO ${audit.counts.INFORMATIONAL}`;
+
+    document.getElementById('intel-audit-body').innerHTML = audit.findings
+      .map(
+        (f) => `
+        <tr>
+          <td class="mono">${esc(f.id)}${f.live_triggered ? ' *' : ''}</td>
+          <td class="mono">${esc(f.domain)}</td>
+          <td class="mono ${severityClass(f.severity)}">${esc(f.severity)}</td>
+          <td>
+            <div style="font-weight:600;margin-bottom:2px;">${esc(f.title)}</div>
+            <div style="font-size:0.8rem;color:var(--text-secondary);">${esc(f.observation)}</div>
+          </td>
+          <td style="font-size:0.82rem;">${esc(f.recommendation)}</td>
+        </tr>
+      `
+      )
+      .join('');
+  }
+
+  function renderIntelligenceView(data) {
+    if (!data) return;
+    const audit = data.engine_05_audit_intelligence;
+    const energy = data.engine_08_energy_intelligence;
+
+    document.getElementById('intel-posture-meta').textContent =
+      `${data.system_id} · ${audit.overall_posture} · Synced ${data.generated_at.slice(11, 19)} UTC`;
+
+    document.getElementById('intel-kpis').innerHTML = `
+      <div class="kpi-cell">
+        <div class="kpi-label">Active Organization</div>
+        <div class="kpi-value">${data.activated_teams.length}+${data.discovered_professions.length}<span class="kpi-unit">roles</span></div>
+        <div class="kpi-sub">12 core teams + 4 discovered</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Simulation Coverage</div>
+        <div class="kpi-value">${data.engine_04_simulation_lab.length}/10<span class="kpi-unit">scenarios</span></div>
+        <div class="kpi-sub">Live emulated + labeled models</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Independent Audit</div>
+        <div class="kpi-value ${audit.counts.CRITICAL > 0 ? 'state-err' : 'state-warn'}">${audit.counts.CRITICAL}C / ${audit.counts.HIGH}H</div>
+        <div class="kpi-sub">${audit.findings.length} total findings logged</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Off-Grid Gateway Sizing</div>
+        <div class="kpi-value">${energy.recommended_solar_wp}<span class="kpi-unit">Wp PV</span></div>
+        <div class="kpi-sub">${energy.recommended_lifepo4_ah_12v} Ah LiFePO4 · ${energy.inputs.autonomy_days}d autonomy</div>
+      </div>
+    `;
+
+    renderKnowledgeGraphSvg(data.engine_01_knowledge_graph);
+    document.getElementById('intel-kg-mermaid').textContent = data.engine_01_knowledge_graph.mermaid;
+
+    document.getElementById('intel-discovered-list').innerHTML = data.discovered_professions
+      .map(
+        (p) => `
+        <div class="stage-item">
+          <div class="stage-name">${esc(p.profession)}</div>
+          <div class="stage-desc">${esc(p.why_needed)}</div>
+          <div class="meta-line mono" style="margin-top:6px;font-size:0.72rem;">
+            <span class="state-info">${esc(p.integrated_output)}</span>
+          </div>
+        </div>
+      `
+      )
+      .join('');
+
+    document.getElementById('intel-workstreams-list').innerHTML = data.engine_02_parallel_workstreams
+      .map(
+        (w) => `
+        <div class="stage-item">
+          <div class="stage-num">${esc(w.lead_teams)}</div>
+          <div class="stage-name">${esc(w.workstream)}</div>
+          <div class="stage-desc">${esc(w.conflict_resolved)}</div>
+        </div>
+      `
+      )
+      .join('');
+
+    document.getElementById('intel-sim-body').innerHTML = data.engine_04_simulation_lab
+      .map(
+        (s) => `
+        <tr>
+          <td class="mono">${String(s.id).padStart(2, '0')}</td>
+          <td>
+            <div style="font-weight:600;">${esc(s.category)}</div>
+            <div class="mono ${s.mode === 'LIVE_EMULATED' ? 'state-ok' : 'state-info'}" style="font-size:0.74rem;margin-top:2px;">
+              ${s.mode === 'LIVE_EMULATED' ? '● LIVE EMULATED' : '◆ THEORETICAL MODEL'}
+            </div>
+          </td>
+          <td style="font-size:0.8rem;color:var(--text-secondary);">
+            <div>${esc(s.initial_conditions)}</div>
+            <div style="margin-top:4px;color:var(--text-muted);">Assumptions: ${esc(s.assumptions)}</div>
+          </td>
+          <td style="font-size:0.8rem;">${esc(s.recovery_mechanism)}</td>
+          <td class="mono" style="font-size:0.78rem;">${esc(s.measurable_output)}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    renderAuditSection(audit);
+    renderEnergySection(energy);
+
+    document.getElementById('intel-innovation-grid').innerHTML = data.engine_03_innovation_lab
+      .map(
+        (inv) => `
+        <div class="stage-item">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+            <span class="stage-num">${esc(inv.id)}</span>
+            <span class="mono ${inv.tier === 'PROVEN' ? 'state-ok' : inv.tier === 'EXPERIMENTAL' ? 'state-warn' : 'state-info'}" style="font-size:0.72rem;">${esc(inv.tier)}</span>
+          </div>
+          <div class="stage-name">${esc(inv.title)}</div>
+          <div class="stage-desc">${esc(inv.innovation)}</div>
+          <div class="stage-desc" style="color:var(--text-muted);margin-top:6px;">
+            Benefit: ${esc(inv.benefits)}<br/>Validation: ${esc(inv.validation)}
+          </div>
+        </div>
+      `
+      )
+      .join('');
+
+    document.getElementById('intel-meta-improvements').innerHTML = data.engine_06_meta_intelligence.improvements
+      .map(
+        (imp) => `
+        <div class="stage-item">
+          <div class="stage-num">${esc(imp.area)}</div>
+          <div class="stage-desc" style="color:var(--text-primary);">${esc(imp.finding)}</div>
+          <div class="stage-desc" style="margin-top:4px;">Impact: ${esc(imp.impact)}</div>
+        </div>
+      `
+      )
+      .join('');
+
+    document.getElementById('intel-open-questions').innerHTML = data.engine_06_meta_intelligence.unresolved_questions
+      .map(
+        (q, i) => `
+        <div class="stage-item">
+          <div class="stage-num">Open Question ${i + 1}</div>
+          <div class="stage-desc" style="color:var(--text-primary);">${esc(q)}</div>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  async function loadIntelligence() {
+    const res = await fetch('/api/v1/intelligence/overview');
+    state.intelligence = await res.json();
+    renderIntelligenceView(state.intelligence);
+  }
+
+  document.getElementById('btn-intel-refresh').addEventListener('click', loadIntelligence);
+
+  document.getElementById('btn-energy-calc').addEventListener('click', async () => {
+    const res = await fetch('/api/v1/intelligence/energy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        daily_jobs: Number(document.getElementById('en-jobs').value),
+        peak_sun_hours: Number(document.getElementById('en-sun').value),
+        autonomy_days: Number(document.getElementById('en-autonomy').value),
+        sat_active_hours_per_day: Number(document.getElementById('en-sat-hrs').value),
+        gateway_watts: Number(document.getElementById('en-gw-w').value),
+        sat_modem_watts: Number(document.getElementById('en-sat-w').value),
+        own_gpu_tdp_watts: Number(document.getElementById('en-gpu-w').value),
+        electricity_usd_per_kwh: Number(document.getElementById('en-kwh').value),
+      }),
+    });
+    const data = await res.json();
+    renderEnergySection(data.energy);
+    renderAuditSection(data.audit);
+  });
+
+  // --- VIEW 6: MASTER BLUEPRINT ---
   function initArchitectureBlueprint() {
     document.getElementById('layers-grid').innerHTML = LAYERS_8.map(
       ([num, title, desc]) => `

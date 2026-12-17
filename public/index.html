@@ -21,6 +21,7 @@
       <button class="nav-link" data-view="satellite">Satellite Link</button>
       <button class="nav-link" data-view="farm">Hybrid GPU Farm</button>
       <button class="nav-link" data-view="security">Security &amp; QA</button>
+      <button class="nav-link" data-view="intelligence">Intelligence Lab</button>
       <button class="nav-link" data-view="architecture">Master Blueprint</button>
     </nav>
     <div class="topbar-action">
@@ -426,7 +427,219 @@
       </div>
     </section>
 
-    <!-- VIEW 5: MASTER ENGINEERING BLUEPRINT -->
+    <!-- VIEW 5: CLOUD DYNASTY INTELLIGENCE LAB (CD-UMPI-001) -->
+    <section id="view-intelligence" class="view-section">
+      <div class="kpi-strip" id="intel-kpis"></div>
+
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-header" style="margin-bottom:14px;">
+          <div>
+            <h2 class="panel-title">CD-UMPI-001 · Multi-Professional Intelligence Engine</h2>
+            <div class="meta-line" id="intel-posture-meta">Loading live 8-engine synthesis...</div>
+          </div>
+          <div class="btn-group">
+            <a class="btn btn-primary btn-sm" href="/api/v1/intelligence/report.docx" download="SRF-001-Master-Engineering-Report.docx">Download DOCX Package</a>
+            <a class="btn btn-secondary btn-sm" href="/api/v1/intelligence/report.pdf" download="SRF-001-Master-Engineering-Report.pdf">Download PDF Package</a>
+            <button class="btn btn-secondary btn-sm" id="btn-intel-refresh">Refresh Live Audit</button>
+          </div>
+        </div>
+
+        <div class="segmented" id="intel-subtabs" style="overflow-x:auto;max-width:100%;">
+          <button type="button" class="seg-btn active" data-subtab="graph">Knowledge Graph &amp; Org</button>
+          <button type="button" class="seg-btn" data-subtab="sim">10-Scenario Sim Lab</button>
+          <button type="button" class="seg-btn" data-subtab="audit">Independent Audit</button>
+          <button type="button" class="seg-btn" data-subtab="energy">Energy &amp; Solar Lab</button>
+          <button type="button" class="seg-btn" data-subtab="innovation">Innovation &amp; Meta</button>
+        </div>
+      </div>
+
+      <!-- SUBTAB 1: KNOWLEDGE GRAPH & DISCOVERED PROFESSIONS -->
+      <div id="intel-panel-graph" class="intel-subpanel stack-md">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Engine 01 · Interactive Knowledge Graph (Profession → Tech → Module → Deliverable)</h2>
+            <div class="meta-line">* Indicates Meta-Intelligence discovered field expertise</div>
+          </div>
+          <div class="topology-stage" id="intel-kg-svg"></div>
+          <details style="margin-top:8px;">
+            <summary style="cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">View Editable Mermaid Source</summary>
+            <pre class="log-box" id="intel-kg-mermaid" style="margin-top:8px;"></pre>
+          </details>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Engine 06 · 4 Discovered Missing Professions</h2>
+              <div class="meta-line">Auto-discovered beyond baseline 12 teams</div>
+            </div>
+            <div class="stack-sm" id="intel-discovered-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Engine 02 · Parallel Workstream Conflict Resolutions</h2>
+              <div class="meta-line">4 cross-functional streams merged</div>
+            </div>
+            <div class="stack-sm" id="intel-workstreams-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 2: 10-SCENARIO SIMULATION LAB -->
+      <div id="intel-panel-sim" class="intel-subpanel" style="display:none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Engine 04 · Mandatory 10-Scenario Simulation &amp; Failure Recovery Lab</h2>
+            <div class="meta-line">Live-emulated checks explicitly separated from theoretical engineering models</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Scenario &amp; Evidence Mode</th>
+                  <th>Initial Conditions &amp; Assumptions</th>
+                  <th>Recovery Mechanism</th>
+                  <th>Measurable Output</th>
+                </tr>
+              </thead>
+              <tbody id="intel-sim-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 3: INDEPENDENT AUDIT INTELLIGENCE -->
+      <div id="intel-panel-audit" class="intel-subpanel" style="display:none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Engine 05 · Independent 6-Domain Engineering Audit</h2>
+            <div class="meta-line" id="intel-audit-counts">Loading audit counts...</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Domain</th>
+                  <th>Severity</th>
+                  <th>Observation</th>
+                  <th>Corrective Recommendation</th>
+                </tr>
+              </thead>
+              <tbody id="intel-audit-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 4: TECHNOLOGY & ENERGY INTELLIGENCE -->
+      <div id="intel-panel-energy" class="intel-subpanel" style="display:none;">
+        <div class="split-console">
+          <aside class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Engine 08 · Solar &amp; GPU Energy Model</h2>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="en-jobs">Daily AI Jobs</label>
+                <input id="en-jobs" type="number" value="40" min="1" max="2000" />
+              </div>
+              <div class="field">
+                <label for="en-sun">Peak Sun Hrs/Day</label>
+                <input id="en-sun" type="number" step="0.5" value="4.5" min="1.5" max="9" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="en-autonomy">Autonomy (Days)</label>
+                <input id="en-autonomy" type="number" value="3" min="1" max="10" />
+              </div>
+              <div class="field">
+                <label for="en-sat-hrs">Sat Active Hrs/Day</label>
+                <input id="en-sat-hrs" type="number" step="0.5" value="3.5" min="0.5" max="24" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="en-gw-w">Gateway Load (W)</label>
+                <input id="en-gw-w" type="number" value="18" min="5" max="120" />
+              </div>
+              <div class="field">
+                <label for="en-sat-w">Sat Modem (W)</label>
+                <input id="en-sat-w" type="number" value="42" min="10" max="200" />
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="en-gpu-w">Own GPU TDP (W)</label>
+                <input id="en-gpu-w" type="number" value="350" min="75" max="1400" />
+              </div>
+              <div class="field">
+                <label for="en-kwh">Grid Tariff ($/kWh)</label>
+                <input id="en-kwh" type="number" step="0.01" value="0.12" min="0.02" max="1.0" />
+              </div>
+            </div>
+            <button class="btn btn-primary" id="btn-energy-calc" style="width:100%;">Recalculate Solar &amp; Thermal Budget</button>
+          </aside>
+
+          <div class="stack-md">
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">Off-Grid Solar, LiFePO4 Battery &amp; Thermal Sizing</h2>
+                <div class="meta-line">Estimated engineering calculations · Assumptions disclosed below</div>
+              </div>
+              <div class="kpi-strip" id="intel-energy-kpis" style="margin-bottom:16px;"></div>
+              <div class="topology-stage" id="intel-energy-svg"></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Subsystem</th><th>Avg Power</th><th>Daily Wh</th><th>Engineering Notes</th></tr>
+                  </thead>
+                  <tbody id="intel-energy-body"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h2 class="panel-title">Explicit Model Assumptions</h2>
+              </div>
+              <pre class="log-box" id="intel-energy-assumptions"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 5: INNOVATION LAB & META-INTELLIGENCE -->
+      <div id="intel-panel-innovation" class="intel-subpanel stack-md" style="display:none;">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Engine 03 · Innovation Lab (Proven vs. Experimental vs. Speculative)</h2>
+            <div class="meta-line">Clear separation of demonstrated vs. future research concepts</div>
+          </div>
+          <div class="stage-grid" id="intel-innovation-grid"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Engine 06 · Meta-Intelligence Workflow Optimizations</h2>
+            </div>
+            <div class="stack-sm" id="intel-meta-improvements"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Unresolved Engineering Decisions (Evidence Protocol)</h2>
+            </div>
+            <div class="stack-sm" id="intel-open-questions"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: MASTER ENGINEERING BLUEPRINT -->
     <section id="view-architecture" class="view-section">
       <div class="stack-md">
         <div class="panel">

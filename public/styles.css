@@ -116,6 +116,7 @@ html, body {
   font-family: var(--font-sans);
   font-size: 0.86rem;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;

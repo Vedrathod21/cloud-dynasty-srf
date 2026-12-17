@@ -23,6 +23,13 @@ import {
   SatelliteLinkEmulator,
   createLeoEmulator,
 } from './satellite_gateway/linkEmulator.js';
+import {
+  LiveSystemContext,
+  buildIntelligenceOverview,
+  computeEnergyIntelligence,
+  runIndependentAudit,
+} from './intelligence/engine.js';
+import { generateDocxReport, generatePdfReport } from './intelligence/reportGenerator.js';
 
 const app = express();
 app.use(express.json({ limit: '4mb' }));
@@ -895,6 +902,85 @@ app.post('/api/v1/satellite/reset', (_req: Request, res: Response) => {
   satEmulator = createLeoEmulator(false, 650.0, 0.02);
   satEmulator.start();
   res.json(satEmulator.status());
+});
+
+// --- Cloud Dynasty CD-UMPI-001 Intelligence Engine & DOCX/PDF Deliverables ---
+
+function collectLiveSystemContext(): LiveSystemContext {
+  const nodesList = mesh.nodes.map((n) => n.status());
+  const deliveredJobs = (mesh.nodes[0].jobs.listJobs(JobState.DELIVERED) || []).length;
+  const allJobsCount = new Set(
+    [...mesh.nodes, apiFarm].flatMap((a) => a.jobs.listJobs().map((j) => j.job_id))
+  ).size;
+  return {
+    onlineNodes: nodesList.filter((n) => n.online).length,
+    totalNodes: nodesList.length,
+    satelliteLinkUp: satEmulator.isLinkUp(),
+    enforceSatelliteWindow: mesh.enforceSatelliteWindow,
+    pendingBundles: nodesList.reduce((acc, n) => acc + n.pending_bundles, 0),
+    corruptedBundles: nodesList.reduce((acc, n) => acc + n.corrupted_bundles, 0),
+    deliveredJobs,
+    totalJobs: allJobsCount,
+    ownWorkersTotal: gpuCluster.filter((w) => w.tier === 'own').length,
+    ownWorkersOnline: gpuCluster.filter((w) => w.tier === 'own' && w.status !== 'offline').length,
+    cloudWorkersTotal: gpuCluster.filter((w) => w.tier === 'cloud').length,
+    cloudWorkersOnline: gpuCluster.filter((w) => w.tier === 'cloud' && w.status !== 'offline').length,
+    preferOwnGpu: schedulerPolicy.prefer_own_gpu,
+    allowCloudSpillover: schedulerPolicy.allow_cloud_spillover,
+    maxCloudCostUsd: schedulerPolicy.max_cloud_cost_per_job_usd,
+    totalCloudSpendUsd: Number(
+      gpuCluster.reduce((acc, w) => acc + w.total_cost_usd, 0).toFixed(4)
+    ),
+    totalVramGb: gpuCluster.reduce((acc, w) => acc + w.vram_gb, 0),
+  };
+}
+
+app.get('/api/v1/intelligence/overview', (_req: Request, res: Response) => {
+  res.json(buildIntelligenceOverview(collectLiveSystemContext()));
+});
+
+app.post('/api/v1/intelligence/energy', (req: Request, res: Response) => {
+  const ctx = collectLiveSystemContext();
+  const energy = computeEnergyIntelligence(req.body ?? {});
+  const audit = runIndependentAudit(ctx, energy);
+  res.json({ energy, audit });
+});
+
+app.get('/api/v1/intelligence/audit', (_req: Request, res: Response) => {
+  const ctx = collectLiveSystemContext();
+  const energy = computeEnergyIntelligence();
+  res.json(runIndependentAudit(ctx, energy));
+});
+
+app.get('/api/v1/intelligence/report.docx', async (_req: Request, res: Response) => {
+  try {
+    const buffer = await generateDocxReport(collectLiveSystemContext());
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="SRF-001-Master-Engineering-Report.docx"'
+    );
+    res.send(buffer);
+  } catch (err) {
+    res.status(500).json({ detail: err instanceof Error ? err.message : 'DOCX generation failed' });
+  }
+});
+
+app.get('/api/v1/intelligence/report.pdf', async (_req: Request, res: Response) => {
+  try {
+    const buffer = await generatePdfReport(collectLiveSystemContext());
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="SRF-001-Master-Engineering-Report.pdf"'
+    );
+    res.send(buffer);
+  } catch (err) {
+    res.status(500).json({ detail: err instanceof Error ? err.message : 'PDF generation failed' });
+  }
 });
 
 // Static web console

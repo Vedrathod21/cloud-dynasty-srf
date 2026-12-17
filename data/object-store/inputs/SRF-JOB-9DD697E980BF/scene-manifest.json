@@ -1,0 +1,13 @@
+{
+  "job_id": "SRF-JOB-9DD697E980BF",
+  "engine": "blender-cycles-4.3",
+  "resolution": "320x240",
+  "samples": 128,
+  "total_frames": 24,
+  "prompt": "Distributed 24-frame solar microgrid 3D animation crash-recovery verification",
+  "workers_allocated": [
+    "own-gpu-01",
+    "own-gpu-02",
+    "cloud-h100-01"
+  ]
+}

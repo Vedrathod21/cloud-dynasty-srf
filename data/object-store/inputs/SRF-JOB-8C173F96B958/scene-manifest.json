@@ -1,0 +1,13 @@
+{
+  "job_id": "SRF-JOB-8C173F96B958",
+  "engine": "blender-cycles-4.3",
+  "resolution": "256x192",
+  "samples": 128,
+  "total_frames": 24,
+  "prompt": "Special-6 GPU crash checkpoint recovery animation",
+  "workers_allocated": [
+    "own-gpu-01",
+    "own-gpu-02",
+    "cloud-h100-01"
+  ]
+}

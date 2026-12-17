@@ -704,6 +704,33 @@
         </div>
       </div>
 
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Section 16 · 10 Special Failure &amp; Disaster-Recovery Scenarios</h2>
+            <div class="meta-line" id="special10-summary-meta">Live fault injection across phone power-off, mid-hop disconnects, gateway reboots, 6h blackouts, GPU/cloud crashes &amp; user roaming</div>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btn-run-special10">Run 10 Special Failure Tests</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Special Failure Scenario</th>
+                <th>Injected Fault</th>
+                <th>Status</th>
+                <th>Runtime</th>
+                <th>Recovery Evidence</th>
+              </tr>
+            </thead>
+            <tbody id="special10-results-body">
+              <tr><td colspan="6" style="color:var(--text-muted);">Click "Run 10 Special Failure Tests" to execute all 10 Section 16 resilience scenarios against an isolated live mesh and hybrid GPU sandbox.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="split-console">
         <aside class="panel">
           <div class="panel-header">

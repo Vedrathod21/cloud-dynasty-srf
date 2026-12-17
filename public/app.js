@@ -1672,6 +1672,35 @@
     }
   });
 
+  const special10Btn = document.getElementById('btn-run-special10');
+  if (special10Btn) {
+    special10Btn.addEventListener('click', async () => {
+      special10Btn.disabled = true;
+      document.getElementById('special10-summary-meta').textContent = 'Running 10 Section 16 failure scenarios...';
+      try {
+        const res = await fetch('/api/v1/tests/special-10', { method: 'POST' });
+        const data = await res.json();
+        document.getElementById('special10-summary-meta').innerHTML = `<span class="${data.all_passed ? 'state-ok' : 'state-err'}">${data.passed}/${data.total} disaster-recovery scenarios passed</span>`;
+        document.getElementById('special10-results-body').innerHTML = data.results
+          .map(
+            (r) => `
+            <tr>
+              <td class="mono">${String(r.id).padStart(2, '0')}</td>
+              <td style="font-weight:500;">${esc(r.scenario)}</td>
+              <td style="font-size:0.8rem;color:var(--text-secondary);">${esc(r.fault_injected)}</td>
+              <td class="mono ${r.passed ? 'state-ok' : 'state-err'}">${r.passed ? '● PASS' : '✖ FAIL'}</td>
+              <td class="mono">${r.ms} ms</td>
+              <td class="mono" style="font-size:0.78rem;color:var(--text-secondary);">${esc(r.detail)}</td>
+            </tr>
+          `
+          )
+          .join('');
+      } finally {
+        special10Btn.disabled = false;
+      }
+    });
+  }
+
   function collectMeshBundles() {
     if (!state.mesh) return [];
     const map = new Map();

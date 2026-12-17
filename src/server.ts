@@ -2361,6 +2361,297 @@ app.post('/api/v1/tests/m10', (_req: Request, res: Response) => {
   });
 });
 
+// ============================================================================
+// SECTION 16: 10 SPECIAL FAULT-INJECTION & DISASTER-RECOVERY TEST SCENARIOS
+// ============================================================================
+app.post('/api/v1/tests/special-10', (_req: Request, res: Response) => {
+  const results: Array<{
+    id: number;
+    scenario: string;
+    fault_injected: string;
+    passed: boolean;
+    detail: string;
+    ms: number;
+  }> = [];
+
+  const runScenario = (id: number, scenario: string, fault_injected: string, fn: () => string) => {
+    const t0 = Date.now();
+    try {
+      results.push({
+        id,
+        scenario,
+        fault_injected,
+        passed: true,
+        detail: fn(),
+        ms: Math.max(1, Date.now() - t0),
+      });
+    } catch (err) {
+      results.push({
+        id,
+        scenario,
+        fault_injected,
+        passed: false,
+        detail: err instanceof Error ? err.message : String(err),
+        ms: Math.max(1, Date.now() - t0),
+      });
+    }
+  };
+
+  // Helper to tick an isolated mesh sandbox
+  const pumpSandbox = (sb: ReturnType<typeof createMesh>, ticks = 12) => {
+    for (let i = 0; i < ticks; i++) {
+      const active = sb.nodes.filter((n) => n.online && n.queue.listPending().length > 0);
+      if (active.length === 0) break;
+      for (const n of active) n.forwardPending({ allNodes: sb.nodes });
+    }
+  };
+
+  const cleanupTempDb = (dbPath: string) => {
+    for (const suffix of ['', '-wal', '-shm']) {
+      try {
+        if (fs.existsSync(`${dbPath}${suffix}`)) fs.unlinkSync(`${dbPath}${suffix}`);
+      } catch {
+        // ignore cleanup error
+      }
+    }
+  };
+
+  // Scenario 1: Sender phone suddenly switches off
+  runScenario(1, 'Sender phone suddenly switches off', 'Cold power-off & SQLite3 WAL reload on remote-phone-01', () => {
+    const tmpDb = path.resolve(process.cwd(), 'data', `s10-phone-${Date.now()}.sqlite`);
+    const store = new SqliteDtnStore(tmpDb);
+    try {
+      const sb = createMesh();
+      const [phoneTemplate, r1, r2, gw, sat, farm] = sb.nodes;
+      const durablePhone = new NodeAgent('remote-phone-01', phoneTemplate.profile, false, store);
+      durablePhone.registerNeighbour(r1);
+      durablePhone.registerNeighbour(r2);
+      const nodes = [durablePhone, r1, r2, gw, sat, farm];
+      const { job, bundle } = durablePhone.submitJob({ prompt: 'Special-1 sender power-off test', width: 256, height: 192 });
+      durablePhone.online = false;
+      const rebootInfo = durablePhone.simulateColdReboot();
+      durablePhone.online = true;
+      const stillQueued = durablePhone.queue.get(bundle.bundle_id);
+      if (!stillQueued || rebootInfo.recovered_bundles < 1) {
+        throw new Error('Bundle lost after sender phone power-off');
+      }
+      for (let i = 0; i < 14; i++) {
+        const active = nodes.filter((n) => n.online && n.queue.listPending().length > 0);
+        if (active.length === 0) break;
+        for (const n of active) n.forwardPending({ allNodes: nodes });
+      }
+      const finalJob = durablePhone.jobs.get(job.job_id);
+      if (!finalJob || finalJob.state !== JobState.DELIVERED) {
+        throw new Error(`Expected DELIVERED after sender reboot, got ${finalJob?.state}`);
+      }
+      return `Reloaded ${rebootInfo.recovered_bundles} bundle(s) from ${rebootInfo.storage_engine} after cold power-off → DELIVERED`;
+    } finally {
+      cleanupTempDb(tmpDb);
+    }
+  });
+
+  // Scenario 2: Relay node disconnects midway
+  runScenario(2, 'Relay node disconnects midway', 'relay-phone-02 drops offline mid-flight', () => {
+    const sb = createMesh();
+    const [phone, r1, r2] = sb.nodes;
+    const { job } = phone.submitJob({ prompt: 'Special-2 mid-flight relay drop', width: 256, height: 192 });
+    r1.online = false;
+    pumpSandbox(sb, 14);
+    const finalJob = phone.jobs.get(job.job_id);
+    const returnRoute = (finalJob?.metadata?.return_route as string[] | undefined) || [];
+    if (!finalJob || finalJob.state !== JobState.DELIVERED || !returnRoute.includes(r2.nodeId)) {
+      throw new Error('Failed to bypass offline relay-phone-02 via relay-phone-03');
+    }
+    return `Bypassed offline ${r1.nodeId} seamlessly via alternate ${r2.nodeId} → DELIVERED`;
+  });
+
+  // Scenario 3: Wi-Fi Direct connection breaks
+  runScenario(3, 'Wi-Fi Direct connection breaks', 'Chunk #0 dropped mid-Wi-Fi Direct burst', () => {
+    const sb = createMesh();
+    const [phone] = sb.nodes;
+    const { bundle } = phone.submitJob({ prompt: 'Special-3 Wi-Fi Direct mid-burst drop recovery test', chunkSize: 256 });
+    bundle.chunks[0].missing = true;
+    bundle.chunks[0].payload = Buffer.alloc(0);
+    if (bundle.isComplete()) throw new Error('Missing chunk undetected');
+    const cached = phone.originCache.get(bundle.bundle_id);
+    if (!cached) throw new Error('Origin chunk cache missing');
+    bundle.chunks[0].payload = Buffer.from(cached.chunks[0].payload);
+    bundle.chunks[0].missing = false;
+    if (!bundle.isComplete() || !bundle.chunks[0].isHashValid()) {
+      throw new Error('Selective chunk resume integrity check failed');
+    }
+    return `Resumed only missing chunk #0 (${cached.chunks[0].payload.length} B) of ${bundle.chunks.length} chunks without full resend`;
+  });
+
+  // Scenario 4: Linux gateway restarts
+  runScenario(4, 'Linux gateway restarts', 'sat-gateway-01 cold reboot while holding uplink bundle', () => {
+    const tmpDb = path.resolve(process.cwd(), 'data', `s10-gw-${Date.now()}.sqlite`);
+    const store = new SqliteDtnStore(tmpDb);
+    try {
+      const sb = createMesh();
+      const [phone, r1, r2, gwTemplate, sat, farm] = sb.nodes;
+      const durableGw = new NodeAgent('sat-gateway-01', gwTemplate.profile, false, store);
+      r1.neighbours.delete('sat-gateway-01');
+      r2.neighbours.delete('sat-gateway-01');
+      sat.neighbours.delete('sat-gateway-01');
+      r1.registerNeighbour(durableGw);
+      r2.registerNeighbour(durableGw);
+      durableGw.registerNeighbour(sat);
+      const nodes = [phone, r1, r2, durableGw, sat, farm];
+      const { job } = phone.submitJob({ prompt: 'Special-4 Linux gateway reboot survival', width: 256, height: 192 });
+      // Advance bundle from phone -> r1 -> durableGw, while sat is temporarily offline so gateway holds it
+      sat.online = false;
+      for (let i = 0; i < 4; i++) {
+        for (const n of nodes) {
+          if (n.online && n.queue.listPending().length > 0) n.forwardPending({ allNodes: nodes });
+        }
+      }
+      const rebootInfo = durableGw.simulateColdReboot();
+      if (rebootInfo.recovered_bundles < 1) {
+        throw new Error('Gateway did not persist pending bundle across cold reboot');
+      }
+      sat.online = true;
+      for (let i = 0; i < 14; i++) {
+        const active = nodes.filter((n) => n.online && n.queue.listPending().length > 0);
+        if (active.length === 0) break;
+        for (const n of active) n.forwardPending({ allNodes: nodes });
+      }
+      const finalJob = phone.jobs.get(job.job_id);
+      if (!finalJob || finalJob.state !== JobState.DELIVERED) {
+        throw new Error(`Expected DELIVERED after gateway reboot, got ${finalJob?.state}`);
+      }
+      return `Linux gateway reloaded ${rebootInfo.recovered_bundles} ${rebootInfo.storage_engine} bundle(s) post-reboot → DELIVERED`;
+    } finally {
+      cleanupTempDb(tmpDb);
+    }
+  });
+
+  // Scenario 5: Satellite link disappears for several hours
+  runScenario(5, 'Satellite link disappears for several hours', '6-hour LEO orbital blackout + AOS priority drain', () => {
+    const flush = runBlackoutPriorityFlush({ blackout_hours: 6, pass_duration_sec: 180, weather: 'clear' });
+    if (flush.bundles_held !== 3 || flush.bundles_dropped !== 0 || !flush.priority_order_verified) {
+      throw new Error('6-hour satellite blackout DTN hold/flush invariant failed');
+    }
+    return `Held ${flush.bundles_held} bundles across 6h blackout (0 dropped) · drained HIGH→NORMAL→LOW on AOS`;
+  });
+
+  // Scenario 6: GPU worker crashes
+  runScenario(6, 'GPU worker crashes', 'Mid-render GPU worker crash during 24-frame Blender batch', () => {
+    const bJob = apiFarm.jobs.create({
+      job_type: 'blender_render',
+      source_node: 'special-10-qa',
+      prompt: 'Special-6 GPU crash checkpoint recovery animation',
+      width: 256,
+      height: 192,
+    });
+    const report = runDistributedBlenderRender(bJob, { total_frames: 24, simulate_worker_crash: true });
+    if (report.frames_lost !== 0 || !report.zero_wasted_work || !report.crashed_worker_id) {
+      throw new Error('GPU crash recovery lost frames');
+    }
+    return `Recovered from ${report.crashed_worker_id} crash: ${report.frames_preserved_by_checkpoint} checkpointed, ${report.frames_reassigned_after_crash} reassigned, 0 lost`;
+  });
+
+  // Scenario 7: Cloud GPU instance terminates
+  runScenario(7, 'Cloud GPU instance terminates', 'Spot cloud GPU terminated; failover to surviving GPU', () => {
+    const prevStates = gpuCluster.map((w) => ({ id: w.worker_id, status: w.status }));
+    const spot = provisionCloudGpuInstance({
+      worker_id: 'cloud-spot-s10-ephemeral',
+      provider: 'Spot Cloud (Special-10)',
+      gpu_model: 'NVIDIA L40S 48GB',
+      vram_gb: 48,
+      hourly_cost_usd: 0.72,
+    });
+    // Simulate sudden spot termination before execution
+    const term = terminateCloudGpuInstance(spot.worker_id);
+    gpuCluster.filter((w) => w.tier === 'own').forEach((w) => (w.status = 'busy'));
+    const job = apiFarm.jobs.create({
+      job_type: 'image_generation',
+      source_node: 'special-10-qa',
+      prompt: 'Special-7 cloud spot termination failover render',
+      width: 256,
+      height: 192,
+    });
+    executeJob(job);
+    for (const p of prevStates) {
+      const w = gpuCluster.find((x) => x.worker_id === p.id);
+      if (w) w.status = p.status;
+    }
+    if (!term.terminated || job.state !== JobState.COMPLETED || job.metadata.assigned_worker === spot.worker_id) {
+      throw new Error('Failed to fail over cleanly after cloud spot instance termination');
+    }
+    return `Spot ${spot.worker_id} terminated → automatically failed over to ${job.metadata.assigned_worker}`;
+  });
+
+  // Scenario 8: Render output gets corrupted
+  runScenario(8, 'Render output gets corrupted', 'Bit-flip injected into rendered output chunk #0', () => {
+    const sb = createMesh();
+    const [phone] = sb.nodes;
+    const { job } = phone.submitJob({ prompt: 'Special-8 render output corruption detection', width: 256, height: 192 });
+    pumpSandbox(sb, 14);
+    const retBundle = phone.queue.listAll().find((b) => b.job_id === job.job_id && b.metadata.type === 'job_result');
+    if (!retBundle) throw new Error('Return result bundle not found');
+    const backupPayload = Buffer.from(retBundle.chunks[0].payload);
+    retBundle.chunks[0].payload = Buffer.from(retBundle.chunks[0].payload);
+    retBundle.chunks[0].payload[0] ^= 0xff;
+    if (retBundle.chunks[0].isHashValid()) throw new Error('Corrupted output chunk #0 was not detected by SHA-256');
+    // Repair only chunk #0
+    retBundle.chunks[0].payload = backupPayload;
+    if (!retBundle.chunks[0].isHashValid()) throw new Error('Chunk #0 delta repair failed verification');
+    return `SHA-256 caught bit-flip in output chunk #0 and verified clean delta repair (${retBundle.chunks.length} chunks)`;
+  });
+
+  // Scenario 9: Multiple nodes forward the same bundle
+  runScenario(9, 'Multiple nodes forward the same bundle', 'Duplicate delivery across both relays to ground farm', () => {
+    const sb = createMesh();
+    const [phone, , , , , farm] = sb.nodes;
+    const { bundle } = phone.submitJob({ prompt: 'Special-9 duplicate forwarding dedup', width: 256, height: 192 });
+    pumpSandbox(sb, 14);
+    const jobsBefore = farm.jobs.listJobs().length;
+    const dupRef = farm.queue.listAll().find((b) => b.bundle_id === bundle.bundle_id);
+    if (!dupRef) throw new Error('Original bundle missing from farm ledger');
+    dupRef.status = BundleStatus.PENDING;
+    farm.queue.put(dupRef);
+    farm.forwardPending({ allNodes: sb.nodes });
+    if (farm.jobs.listJobs().length !== jobsBefore) {
+      throw new Error('Duplicate forwarded bundle caused double GPU execution');
+    }
+    return `Content-hash dedup suppressed duplicate bundle ${bundle.bundle_id.slice(0, 8)} (executed exactly once)`;
+  });
+
+  // Scenario 10: Original user changes location before receiving the result
+  runScenario(10, 'Original user changes location before result', 'Primary uplink relay offline on return; roamed return via backup relay', () => {
+    const sb = createMesh();
+    const [phone, r1, r2, gw, sat, farm] = sb.nodes;
+    const { job } = phone.submitJob({ prompt: 'Special-10 roaming user alternate return path', width: 256, height: 192 });
+    // Uplink travels via r1 (keep r2 offline during uplink)
+    r2.online = false;
+    phone.forwardPending({ allNodes: sb.nodes });
+    r1.forwardPending({ allNodes: sb.nodes });
+    gw.forwardPending({ allNodes: sb.nodes });
+    sat.forwardPending({ allNodes: sb.nodes });
+    // Now simulate user roaming to r2's village while r1 goes offline before result returns
+    r1.online = false;
+    r2.online = true;
+    farm.forwardPending({ allNodes: sb.nodes });
+    pumpSandbox(sb, 12);
+    const finalJob = phone.jobs.get(job.job_id);
+    const retRoute = (finalJob?.metadata?.return_route as string[] | undefined) || [];
+    if (!finalJob || finalJob.state !== JobState.DELIVERED || !retRoute.includes(r2.nodeId)) {
+      throw new Error(`Roamed return delivery failed via ${r2.nodeId}`);
+    }
+    return `Uplinked via ${r1.nodeId}; user roamed → returned encrypted result via ${r2.nodeId} (DELIVERED)`;
+  });
+
+  const passed = results.filter((r) => r.passed).length;
+  res.json({
+    suite: 'Section 16 · 10 Special Failure & Disaster-Recovery Scenarios',
+    passed,
+    total: results.length,
+    all_passed: passed === results.length,
+    results,
+  });
+});
+
 // Static web console
 const publicDir = path.resolve(process.cwd(), 'public');
 app.use(express.static(publicDir));

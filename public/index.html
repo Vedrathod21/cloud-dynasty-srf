@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SRF-001 · Sneakernet Render Farm</title>
+  <meta name="description" content="Cloud Dynasty Research Prototype — DTN Bundle Protocol, Ed25519 node identities, multi-hop store-and-forward mesh, satellite link emulator, and deterministic render worker." />
+  <meta property="og:title" content="SRF-001 · Sneakernet Render Farm" />
+  <meta property="og:description" content="Cloud Dynasty Research Prototype — DTN Bundle Protocol, Ed25519 node identities, multi-hop store-and-forward mesh, satellite link emulator, and deterministic render worker." />
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #171b24;
+      --border: #2a3140;
+      --text: #e6ebf5;
+      --muted: #9aa4b8;
+      --accent: #d4b06a;
+      --ok: #4ade80;
+      --warn: #facc15;
+      --err: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: #12151d;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.03em;
+      color: var(--accent);
+    }
+    header p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    nav button {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    nav button.active {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2, .card h3 {
+      margin: 0 0 12px;
+      font-size: 0.98rem;
+      color: var(--accent);
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, textarea, select {
+      width: 100%;
+      background: #0d1016;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .row > div { flex: 1; min-width: 110px; }
+    button.btn {
+      background: var(--accent);
+      color: #111;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button.btn.secondary {
+      background: #222938;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .mono {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      word-break: break-all;
+    }
+    pre {
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      margin: 0;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-family: var(--mono);
+      border: 1px solid var(--border);
+      background: #121620;
+    }
+    .badge.ok { color: var(--ok); border-color: #24573a; }
+    .badge.warn { color: var(--warn); border-color: #5c4e1b; }
+    .badge.err { color: var(--err); border-color: #5f2525; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 500; }
+    .preview-box {
+      background: #0b0e14;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .preview-box img {
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat {
+      background: #0e121a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .stat .label { font-size: 0.72rem; color: var(--muted); }
+    .stat .val { font-size: 1.05rem; font-family: var(--mono); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>SRF-001 · SNEAKERNET RENDER FARM</h1>
+      <p>Cloud Dynasty Research Prototype — Beyond Boundaries. Beyond Time.</p>
+    </div>
+    <nav id="tabs">
+      <button class="active" data-tab="mesh">DTN Mesh E2E</button>
+      <button data-tab="api">Direct Job API</button>
+      <button data-tab="satellite">Satellite Link Emulator</button>
+      <button data-tab="docs">Architecture &amp; Regulatory</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- TAB 1: DTN MESH E2E -->
+    <section id="tab-mesh" class="tab-panel active">
+      <div class="card">
+        <h2>End-to-End DTN Store-and-Forward Pipeline</h2>
+        <p style="margin:0 0 12px;color:var(--muted);font-size:0.86rem;">
+          Simulates <code>user-phone-01 ↔ relay-phone-02 ↔ render-farm</code> with Ed25519 signed chunked bundles and SHA-256 verification.
+        </p>
+        <label for="mesh-prompt">Render Prompt</label>
+        <textarea id="mesh-prompt">A majestic golden eagle soaring above the Himalayas at sunrise, cinematic lighting, ultra detailed</textarea>
+        <div class="row">
+          <div>
+            <label for="mesh-width">Width (64–2048)</label>
+            <input id="mesh-width" type="number" value="640" min="64" max="2048" />
+          </div>
+          <div>
+            <label for="mesh-height">Height (64–2048)</label>
+            <input id="mesh-height" type="number" value="480" min="64" max="2048" />
+          </div>
+          <div>
+            <label for="mesh-priority">Priority</label>
+            <select id="mesh-priority">
+              <option value="normal">normal</option>
+              <option value="high">high</option>
+              <option value="low">low</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-run-e2e">Run Full E2E Demo</button>
+          <button class="btn secondary" id="btn-mesh-submit">1. Submit to User Phone</button>
+          <button class="btn secondary" id="btn-mesh-tick">2. Forward 1 Tick</button>
+          <button class="btn secondary" id="btn-mesh-reset">Reset Mesh</button>
+        </div>
+      </div>
+
+      <div class="grid-3" id="mesh-nodes"></div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Delivered Render Output</h3>
+          <div class="preview-box" id="mesh-preview">
+            <span style="color:var(--muted);font-size:0.85rem;">Run the E2E demo or forward ticks until a job reaches DELIVERED.</span>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Mesh Event Trace &amp; Signature Verification</h3>
+          <pre id="mesh-trace">Loading mesh state...</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DIRECT JOB API -->
+    <section id="tab-api" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>POST /api/v1/jobs</h2>
+          <label for="api-prompt">Prompt</label>
+          <textarea id="api-prompt">Orbital relay satellite over Ladakh mountain pass at twilight</textarea>
+          <div class="row">
+            <div>
+              <label for="api-width">Width</label>
+              <input id="api-width" type="number" value="512" min="64" max="2048" />
+            </div>
+            <div>
+              <label for="api-height">Height</label>
+              <input id="api-height" type="number" value="512" min="64" max="2048" />
+            </div>
+            <div>
+              <label for="api-priority">Priority</label>
+              <select id="api-priority">
+                <option value="normal">normal</option>
+                <option value="high">high</option>
+                <option value="low">low</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn" id="btn-api-submit">Create &amp; Render Job</button>
+            <button class="btn secondary" id="btn-health-check">GET /health</button>
+          </div>
+          <div style="margin-top:12px;">
+            <label>API JSON Response</label>
+            <pre id="api-response">{}</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Render Result Preview</h2>
+          <div class="preview-box" id="api-preview">
+            <span style="color:var(--muted);font-size:0.85rem;">Submit a job to render a deterministic placeholder PNG.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Job Registry (GET /api/v1/jobs)</h3>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Job ID</th>
+                <th>Source</th>
+                <th>State</th>
+                <th>Size</th>
+                <th>Prompt</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody id="jobs-table-body">
+              <tr><td colspan="6" style="color:var(--muted);">No jobs yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SATELLITE LINK EMULATOR -->
+    <section id="tab-satellite" class="tab-panel">
+      <div class="card">
+        <h2>LEO Satellite Link Emulator (Pure Software · Zero RF)</h2>
+        <div class="stat-grid" id="sat-stats"></div>
+        <div class="grid-2">
+          <div>
+            <div class="row">
+              <div>
+                <label for="sat-latency">Base Latency (ms)</label>
+                <input id="sat-latency" type="number" value="650" min="0" max="10000" />
+              </div>
+              <div>
+                <label for="sat-jitter">Jitter (ms)</label>
+                <input id="sat-jitter" type="number" value="80" min="0" max="5000" />
+              </div>
+              <div>
+                <label for="sat-loss">Packet Loss (0–1)</label>
+                <input id="sat-loss" type="number" step="0.01" value="0.03" min="0" max="1" />
+              </div>
+            </div>
+            <div class="row">
+              <div>
+                <label for="sat-up">Uplink (kbps)</label>
+                <input id="sat-up" type="number" value="200" min="1" />
+              </div>
+              <div>
+                <label for="sat-down">Downlink (kbps)</label>
+                <input id="sat-down" type="number" value="800" min="1" />
+              </div>
+              <div>
+                <label for="sat-always">Always On</label>
+                <select id="sat-always">
+                  <option value="false">false (LEO Windows)</option>
+                  <option value="true">true (Terrestrial)</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <button class="btn" id="btn-sat-apply">Apply Config</button>
+              <button class="btn secondary" id="btn-sat-window">Open 60s Contact Window Now</button>
+              <button class="btn secondary" id="btn-sat-reset">Reset Emulator</button>
+            </div>
+          </div>
+          <div>
+            <label for="sat-bytes">Test Bundle Frame Size (bytes)</label>
+            <input id="sat-bytes" type="number" value="4096" min="64" max="262144" />
+            <div class="row" style="margin-bottom:12px;">
+              <button class="btn" id="btn-sat-send-up">Send Uplink Frame</button>
+              <button class="btn secondary" id="btn-sat-send-down">Send Downlink Frame</button>
+            </div>
+            <label>Recent Emulator Events</label>
+            <pre id="sat-events">Loading emulator...</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ARCHITECTURE & REGULATORY -->
+    <section id="tab-docs" class="tab-panel">
+      <div class="card">
+        <h2>SRF-001 System Architecture</h2>
+        <pre>Android (BLE + Wi-Fi Direct) / Edge Client
+        ↓
+Relay / Linux DTN Node (Store-Carry-Forward, Ed25519 Signed Bundles)
+        ↓
+[Satellite Link Emulator]  ← high latency / intermittent LEO contact windows
+        ↓
+GPU Worker (Diffusers / ComfyUI / Deterministic Placeholder Fallback)
+        ↓
+Result PNG returns via same DTN path with SHA-256 integrity verification</pre>
+      </div>
+      <div class="card">
+        <h2>India Satellite Communication Regulatory Path (Dec 2026 Research Summary)</h2>
+        <p style="color:var(--muted);font-size:0.86rem;margin-top:0;">
+          Research summary only. Not legal advice. The included Satellite Link Emulator is pure software and never transmits RF.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Authority</th><th>Role</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>DoT</strong></td><td>Service authorisations under Telecommunications Act 2023 &amp; 2026 Authorisation Rules (GMPCS / VSAT CUG)</td></tr>
+            <tr><td><strong>WPC Wing (DoT)</strong></td><td>Frequency assignment, SACFA clearance, Wireless Operating Licence, Equipment Type Approval (ETA)</td></tr>
+            <tr><td><strong>IN-SPACe</strong></td><td>Authorisation of space activities, non-Indian constellations, and applicable ground stations</td></tr>
+            <tr><td><strong>MHA / Security Agencies</strong></td><td>Security clearance, Indian gateway location, and lawful interception compliance</td></tr>
+            <tr><td><strong>TRAI</strong></td><td>Recommendations on authorisation frameworks &amp; Satellite Communication Network Provider (SCN) authorisation</td></tr>
+            <tr><td><strong>NOCC</strong></td><td>Carrier plan approval</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll('#tabs button');
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabs.forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'api') loadJobs();
+        if (btn.dataset.tab === 'satellite') loadSatellite();
+      });
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderPreview(containerId, job) {
+      const box = document.getElementById(containerId);
+      if (!job || !job.result_path) {
+        box.innerHTML = '<span style="color:var(--muted);font-size:0.85rem;">No rendered PNG yet.</span>';
+        return;
+      }
+      box.innerHTML = `
+        <img src="${escapeHtml(job.result_path)}?t=${Date.now()}" alt="Render output ${escapeHtml(job.job_id)}" />
+        <div class="mono" style="color:var(--muted);">
+          ${escapeHtml(job.job_id)} · ${escapeHtml(job.state)} · SHA-256: ${escapeHtml((job.result_hash || '').slice(0, 24))}...
+        </div>
+      `;
+    }
+
+    async function verifyBundle(bundleId) {
+      const res = await fetch('/api/v1/bundles/' + encodeURIComponent(bundleId) + '/verify', { method: 'POST' });
+      const data = await res.json();
+      const trace = document.getElementById('mesh-trace');
+      trace.textContent =
+        `[Verify Ed25519] bundle=${data.bundle_id.slice(0, 8)} source=${data.source_node} sig_valid=${data.signature_valid} chunks_sha256_valid=${data.chunks_integrity_valid}\n` +
+        trace.textContent;
+    }
+    window.verifyBundle = verifyBundle;
+
+    function renderMesh(data) {
+      const container = document.getElementById('mesh-nodes');
+      const ordered = [data.nodes.user, data.nodes.relay, data.nodes.farm];
+      container.innerHTML = ordered.map((node) => {
+        const bundlesHtml = node.bundles.length
+          ? node.bundles.slice(-3).reverse().map((b) => `
+              <div style="border-top:1px solid var(--border);padding-top:6px;margin-top:6px;">
+                <div class="mono">${escapeHtml(b.bundle_id.slice(0, 8))} · <span class="badge ${b.status === 'delivered' ? 'ok' : 'warn'}">${escapeHtml(b.status)}</span></div>
+                <div class="mono" style="color:var(--muted);">${escapeHtml(b.source_node)} → ${escapeHtml(b.destination_node)} (hops: ${b.hop_count})</div>
+                <button class="btn secondary" style="margin-top:4px;padding:3px 8px;font-size:0.72rem;" onclick="verifyBundle('${escapeHtml(b.bundle_id)}')">Verify Ed25519</button>
+              </div>
+            `).join('')
+          : '<div style="color:var(--muted);font-size:0.8rem;margin-top:6px;">Queue empty</div>';
+
+        return `
+          <div class="card" style="margin-bottom:0;">
+            <h3>${escapeHtml(node.node_id)} ${node.is_render_worker ? '<span class="badge ok">WORKER</span>' : '<span class="badge">DTN NODE</span>'}</h3>
+            <div class="mono" style="color:var(--muted);margin-bottom:6px;">Ed25519 PubKey: ${escapeHtml(node.public_key_b64.slice(0, 22))}...</div>
+            <div style="font-size:0.82rem;margin-bottom:6px;">
+              Pending: <strong>${node.pending_bundles}</strong> · Jobs: <strong>${node.total_jobs}</strong> · Peers: <span class="mono">${escapeHtml(node.neighbours.join(', '))}</span>
+            </div>
+            ${bundlesHtml}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('mesh-trace').textContent = (data.history || []).join('\n');
+
+      const deliveredJob = (data.nodes.user.jobs || []).find((j) => j.state === 'DELIVERED');
+      if (deliveredJob) {
+        renderPreview('mesh-preview', deliveredJob);
+      }
+    }
+
+    async function loadMesh() {
+      const res = await fetch('/api/v1/mesh/status');
+      renderMesh(await res.json());
+    }
+
+    document.getElementById('btn-run-e2e').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/mesh/run-e2e', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: document.getElementById('mesh-prompt').value,
+          width: Number(document.getElementById('mesh-width').value),
+          height: Number(document.getElementById('mesh-height').value),
+        }),
+      });
+      const data = await res.json();
+      renderMesh(data.mesh);
+      if (data.job) renderPreview('mesh-preview', data.job);
+    });
+
+    document.getElementById('btn-mesh-submit').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/mesh/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: document.getElementById('mesh-prompt').value,
+          width: Number(document.getElementById('mesh-width').value),
+          height: Number(document.getElementById('mesh-height').value),
+          priority: document.getElementById('mesh-priority').value,
+        }),
+      });
+      const data = await res.json();
+      renderMesh(data.mesh);
+    });
+
+    document.getElementById('btn-mesh-tick').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/mesh/tick', { method: 'POST' });
+      const data = await res.json();
+      renderMesh(data.mesh);
+    });
+
+    document.getElementById('btn-mesh-reset').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/mesh/reset', { method: 'POST' });
+      renderMesh(await res.json());
+      renderPreview('mesh-preview', null);
+    });
+
+    async function loadJobs() {
+      const res = await fetch('/api/v1/jobs');
+      const data = await res.json();
+      const tbody = document.getElementById('jobs-table-body');
+      if (!data.jobs.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No jobs yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.jobs.map((j) => `
+        <tr>
+          <td class="mono">${escapeHtml(j.job_id)}</td>
+          <td class="mono">${escapeHtml(j.source_node)}</td>
+          <td><span class="badge ${j.state === 'COMPLETED' || j.state === 'DELIVERED' ? 'ok' : 'warn'}">${escapeHtml(j.state)}</span></td>
+          <td class="mono">${j.width}×${j.height}</td>
+          <td>${escapeHtml(j.prompt.slice(0, 60))}</td>
+          <td>${j.result_path ? `<a href="${escapeHtml(j.result_path)}" target="_blank" style="color:var(--accent);">PNG</a>` : '—'}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('btn-api-submit').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: document.getElementById('api-prompt').value,
+          width: Number(document.getElementById('api-width').value),
+          height: Number(document.getElementById('api-height').value),
+          priority: document.getElementById('api-priority').value,
+        }),
+      });
+      const job = await res.json();
+      document.getElementById('api-response').textContent = JSON.stringify(job, null, 2);
+      renderPreview('api-preview', job);
+      loadJobs();
+    });
+
+    document.getElementById('btn-health-check').addEventListener('click', async () => {
+      const res = await fetch('/health');
+      document.getElementById('api-response').textContent = JSON.stringify(await res.json(), null, 2);
+    });
+
+    function renderSatellite(s) {
+      document.getElementById('sat-stats').innerHTML = `
+        <div class="stat"><div class="label">Link Status</div><div class="val" style="color:${s.link_up ? 'var(--ok)' : 'var(--err)'}">${s.link_up ? 'CONTACT UP' : 'LINK DOWN'}</div></div>
+        <div class="stat"><div class="label">Delivered</div><div class="val">${s.stats.packets_delivered}</div></div>
+        <div class="stat"><div class="label">Dropped (Loss)</div><div class="val">${s.stats.packets_dropped}</div></div>
+        <div class="stat"><div class="label">Held (No Window)</div><div class="val">${s.stats.packets_rejected_no_contact}</div></div>
+        <div class="stat"><div class="label">In Flight (U/D)</div><div class="val">${s.in_flight_up} / ${s.in_flight_down}</div></div>
+        <div class="stat"><div class="label">Bytes Up / Down</div><div class="val">${s.stats.bytes_up} / ${s.stats.bytes_down}</div></div>
+      `;
+      document.getElementById('sat-latency').value = s.base_latency_ms;
+      document.getElementById('sat-jitter').value = s.jitter_ms;
+      document.getElementById('sat-loss').value = s.packet_loss;
+      document.getElementById('sat-up').value = s.uplink_kbps;
+      document.getElementById('sat-down').value = s.downlink_kbps;
+      document.getElementById('sat-always').value = String(s.always_on);
+      document.getElementById('sat-events').textContent = s.recent_events.length
+        ? s.recent_events.map((e) => `[${e.direction.toUpperCase()}] ${e.outcome} (${e.bytes}B) — ${e.detail}`).join('\n')
+        : 'No satellite frames transmitted yet.';
+    }
+
+    async function loadSatellite() {
+      const res = await fetch('/api/v1/satellite/status');
+      renderSatellite(await res.json());
+    }
+
+    document.getElementById('btn-sat-apply').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/satellite/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          base_latency_ms: Number(document.getElementById('sat-latency').value),
+          jitter_ms: Number(document.getElementById('sat-jitter').value),
+          packet_loss: Number(document.getElementById('sat-loss').value),
+          default_uplink_kbps: Number(document.getElementById('sat-up').value),
+          default_downlink_kbps: Number(document.getElementById('sat-down').value),
+          always_on: document.getElementById('sat-always').value === 'true',
+        }),
+      });
+      renderSatellite(await res.json());
+    });
+
+    document.getElementById('btn-sat-window').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/satellite/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ open_window_seconds: 60 }),
+      });
+      renderSatellite(await res.json());
+    });
+
+    document.getElementById('btn-sat-reset').addEventListener('click', async () => {
+      const res = await fetch('/api/v1/satellite/reset', { method: 'POST' });
+      renderSatellite(await res.json());
+    });
+
+    async function sendSatFrame(direction) {
+      const res = await fetch('/api/v1/satellite/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          direction,
+          size_bytes: Number(document.getElementById('sat-bytes').value),
+        }),
+      });
+      const data = await res.json();
+      renderSatellite(data.status);
+      setTimeout(loadSatellite, 1000);
+    }
+
+    document.getElementById('btn-sat-send-up').addEventListener('click', () => sendSatFrame('up'));
+    document.getElementById('btn-sat-send-down').addEventListener('click', () => sendSatFrame('down'));
+
+    // Initial load
+    loadMesh();
+  </script>
+</body>
+</html>

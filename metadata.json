@@ -1,0 +1,5 @@
+{
+  "name": "SRF-001 · Sneakernet Render Farm",
+  "description": "Cloud Dynasty Research Prototype — DTN Bundle Protocol, Ed25519 node identities, multi-hop store-and-forward mesh, satellite link emulator, and deterministic render worker.",
+  "requestFramePermissions": []
+}

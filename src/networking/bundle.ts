@@ -1,0 +1,330 @@
+/**
+ * SRF-001 Networking · Simplified Bundle Protocol (BPv7-inspired)
+ * Store-Carry-Forward with chunking, integrity and Ed25519 signatures.
+ * Cloud Dynasty Research Prototype (migrated from networking/bundle.py)
+ */
+
+import crypto from 'node:crypto';
+import { DeviceIdentity, contentHash } from '../security/identity.js';
+
+export enum BundleStatus {
+  PENDING = 'pending',
+  IN_TRANSIT = 'in_transit',
+  DELIVERED = 'delivered',
+  EXPIRED = 'expired',
+  FAILED = 'failed',
+}
+
+export interface ChunkDict {
+  chunk_id: number;
+  total_chunks: number;
+  payload_b64: string;
+  payload_hash: string;
+  offset: number;
+}
+
+export class Chunk {
+  readonly chunk_id: number;
+  readonly total_chunks: number;
+  readonly payload: Buffer;
+  readonly payload_hash: string;
+  readonly offset: number;
+
+  constructor(params: {
+    chunk_id: number;
+    total_chunks: number;
+    payload: Buffer;
+    payload_hash: string;
+    offset?: number;
+  }) {
+    this.chunk_id = params.chunk_id;
+    this.total_chunks = params.total_chunks;
+    this.payload = params.payload;
+    this.payload_hash = params.payload_hash;
+    this.offset = params.offset ?? 0;
+  }
+
+  toDict(): ChunkDict {
+    return {
+      chunk_id: this.chunk_id,
+      total_chunks: this.total_chunks,
+      payload_b64: this.payload.toString('base64'),
+      payload_hash: this.payload_hash,
+      offset: this.offset,
+    };
+  }
+
+  static fromDict(d: ChunkDict): Chunk {
+    return new Chunk({
+      chunk_id: d.chunk_id,
+      total_chunks: d.total_chunks,
+      payload: Buffer.from(d.payload_b64, 'base64'),
+      payload_hash: d.payload_hash,
+      offset: d.offset ?? 0,
+    });
+  }
+}
+
+export interface BundleDict {
+  bundle_id: string;
+  job_id: string;
+  source_node: string;
+  destination_node: string;
+  created_at: number;
+  expires_at: number;
+  priority: string;
+  status: BundleStatus;
+  chunks: ChunkDict[];
+  metadata: Record<string, unknown>;
+  signature: string | null;
+  hop_count: number;
+  max_hops: number;
+}
+
+function canonicalSort(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(canonicalSort);
+  }
+  if (value !== null && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(obj).sort()) {
+      sorted[key] = canonicalSort(obj[key]);
+    }
+    return sorted;
+  }
+  return value;
+}
+
+export class Bundle {
+  bundle_id: string;
+  job_id: string;
+  source_node: string;
+  destination_node: string;
+  created_at: number;
+  expires_at: number;
+  priority: string;
+  status: BundleStatus;
+  chunks: Chunk[];
+  metadata: Record<string, unknown>;
+  signature: string | null;
+  hop_count: number;
+  max_hops: number;
+
+  constructor(params: {
+    bundle_id: string;
+    job_id: string;
+    source_node: string;
+    destination_node: string;
+    created_at: number;
+    expires_at: number;
+    priority?: string;
+    status?: BundleStatus;
+    chunks?: Chunk[];
+    metadata?: Record<string, unknown>;
+    signature?: string | null;
+    hop_count?: number;
+    max_hops?: number;
+  }) {
+    this.bundle_id = params.bundle_id;
+    this.job_id = params.job_id;
+    this.source_node = params.source_node;
+    this.destination_node = params.destination_node;
+    this.created_at = params.created_at;
+    this.expires_at = params.expires_at;
+    this.priority = params.priority ?? 'normal';
+    this.status = params.status ?? BundleStatus.PENDING;
+    this.chunks = params.chunks ?? [];
+    this.metadata = params.metadata ? { ...params.metadata } : {};
+    this.signature = params.signature ?? null;
+    this.hop_count = params.hop_count ?? 0;
+    this.max_hops = params.max_hops ?? 16;
+  }
+
+  private canonicalBytes(): Buffer {
+    const data = canonicalSort({
+      bundle_id: this.bundle_id,
+      job_id: this.job_id,
+      source_node: this.source_node,
+      destination_node: this.destination_node,
+      created_at: this.created_at,
+      expires_at: this.expires_at,
+      priority: this.priority,
+      metadata: this.metadata,
+      chunk_hashes: this.chunks.map((c) => c.payload_hash),
+    });
+    return Buffer.from(JSON.stringify(data), 'utf-8');
+  }
+
+  sign(identity: DeviceIdentity): void {
+    this.signature = identity.sign(this.canonicalBytes());
+  }
+
+  verify(identity: DeviceIdentity): boolean {
+    if (!this.signature) {
+      return false;
+    }
+    return identity.verify(this.canonicalBytes(), this.signature);
+  }
+
+  isComplete(): boolean {
+    if (this.chunks.length === 0) {
+      return false;
+    }
+    return this.chunks.length === this.chunks[0].total_chunks;
+  }
+
+  reassemble(): Buffer {
+    const ordered = [...this.chunks].sort((a, b) => a.chunk_id - b.chunk_id);
+    return Buffer.concat(ordered.map((c) => c.payload));
+  }
+
+  toDict(): BundleDict {
+    return {
+      bundle_id: this.bundle_id,
+      job_id: this.job_id,
+      source_node: this.source_node,
+      destination_node: this.destination_node,
+      created_at: this.created_at,
+      expires_at: this.expires_at,
+      priority: this.priority,
+      status: this.status,
+      chunks: this.chunks.map((c) => c.toDict()),
+      metadata: { ...this.metadata },
+      signature: this.signature,
+      hop_count: this.hop_count,
+      max_hops: this.max_hops,
+    };
+  }
+
+  toSummary() {
+    const totalBytes = this.chunks.reduce((acc, c) => acc + c.payload.length, 0);
+    return {
+      bundle_id: this.bundle_id,
+      job_id: this.job_id,
+      source_node: this.source_node,
+      destination_node: this.destination_node,
+      created_at: this.created_at,
+      expires_at: this.expires_at,
+      priority: this.priority,
+      status: this.status,
+      chunk_count: this.chunks.length,
+      total_chunks: this.chunks[0]?.total_chunks ?? 0,
+      payload_bytes: totalBytes,
+      metadata: { ...this.metadata },
+      signed: Boolean(this.signature),
+      signature_preview: this.signature ? `${this.signature.slice(0, 20)}...` : null,
+      hop_count: this.hop_count,
+      max_hops: this.max_hops,
+    };
+  }
+
+  static fromDict(d: BundleDict): Bundle {
+    return new Bundle({
+      bundle_id: d.bundle_id,
+      job_id: d.job_id,
+      source_node: d.source_node,
+      destination_node: d.destination_node,
+      created_at: d.created_at,
+      expires_at: d.expires_at,
+      priority: d.priority ?? 'normal',
+      status: (d.status as BundleStatus) ?? BundleStatus.PENDING,
+      chunks: (d.chunks ?? []).map(Chunk.fromDict),
+      metadata: d.metadata ? { ...d.metadata } : {},
+      signature: d.signature ?? null,
+      hop_count: d.hop_count ?? 0,
+      max_hops: d.max_hops ?? 16,
+    });
+  }
+}
+
+export function createBundle(params: {
+  jobId: string;
+  source: string;
+  destination: string;
+  payload: Buffer;
+  identity: DeviceIdentity;
+  chunkSize?: number;
+  ttlSeconds?: number;
+  priority?: string;
+  metadata?: Record<string, unknown>;
+}): Bundle {
+  const chunkSize = params.chunkSize ?? 64 * 1024;
+  const ttlSeconds = params.ttlSeconds ?? 86400 * 7;
+  const now = Date.now() / 1000;
+  const chunks: Chunk[] = [];
+  const total = Math.max(1, Math.ceil(params.payload.length / chunkSize));
+
+  for (let i = 0; i < total; i++) {
+    const start = i * chunkSize;
+    const end = Math.min(start + chunkSize, params.payload.length);
+    const piece = params.payload.subarray(start, end);
+    chunks.push(
+      new Chunk({
+        chunk_id: i,
+        total_chunks: total,
+        payload: piece,
+        payload_hash: contentHash(piece),
+        offset: start,
+      })
+    );
+  }
+
+  const bundle = new Bundle({
+    bundle_id: crypto.randomUUID(),
+    job_id: params.jobId,
+    source_node: params.source,
+    destination_node: params.destination,
+    created_at: now,
+    expires_at: now + ttlSeconds,
+    priority: params.priority ?? 'normal',
+    chunks,
+    metadata: params.metadata ?? {},
+  });
+  bundle.sign(params.identity);
+  return bundle;
+}
+
+/**
+ * In-memory PersistentQueue (replaces filesystem JSON queue for ephemeral AI Studio container).
+ */
+export class PersistentQueue {
+  private readonly store = new Map<string, BundleDict>();
+
+  put(bundle: Bundle): void {
+    this.store.set(bundle.bundle_id, bundle.toDict());
+  }
+
+  get(bundleId: string): Bundle | null {
+    const raw = this.store.get(bundleId);
+    return raw ? Bundle.fromDict(raw) : null;
+  }
+
+  listAll(): Bundle[] {
+    return Array.from(this.store.values())
+      .map(Bundle.fromDict)
+      .sort((a, b) => a.created_at - b.created_at);
+  }
+
+  listPending(): Bundle[] {
+    return this.listAll().filter(
+      (b) => b.status === BundleStatus.PENDING || b.status === BundleStatus.IN_TRANSIT
+    );
+  }
+
+  markDelivered(bundleId: string): void {
+    const b = this.get(bundleId);
+    if (b) {
+      b.status = BundleStatus.DELIVERED;
+      this.put(b);
+    }
+  }
+
+  delete(bundleId: string): void {
+    this.store.delete(bundleId);
+  }
+
+  clear(): void {
+    this.store.clear();
+  }
+}

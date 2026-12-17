@@ -99,6 +99,88 @@
     ['5. Production & Operations', 'Chief Systems Architect · Network, AI/GPU, Software, Cybersecurity, QA & Production Directors'],
   ];
 
+  const DATA_FLOW_14 = [
+    [1, 'Remote User Phone'],
+    [2, 'Sneakernet Mesh'],
+    [3, 'BLE / Wi-Fi Direct'],
+    [4, 'Multi-Hop DTN'],
+    [5, 'Satellite Gateway'],
+    [6, 'Satellite Uplink'],
+    [7, 'LEO / GEO Space'],
+    [8, 'Ground Station'],
+    [9, 'GPU Render Farm'],
+    [10, 'AI / 3D Engine'],
+    [11, 'Compress & Pack'],
+    [12, 'Satellite Downlink'],
+    [13, 'Gateway-to-Phone'],
+    [14, 'User Receives Result'],
+  ];
+
+  const LEADERSHIP_7 = [
+    ['Chief Systems Architect', 'Overall system architecture, technical strategy, integration & engineering decisions (Team 1 · Dept 1 & 5)'],
+    ['Network Director', 'Wireless mesh networking, Bluetooth/BLE, Wi-Fi Direct, DTN BPv7 & satellite communication (Teams 2 & 3)'],
+    ['AI & GPU Director', 'AI image/video generation, GPU clusters, distributed 3D rendering & TensorRT optimization (Teams 4 & 5)'],
+    ['Software Director', 'Android Kotlin/Flutter clients, Linux agents, FastAPI backend, SQLite/PostgreSQL & MinIO storage (Teams 6, 7, 8 & 10)'],
+    ['Cybersecurity Director', 'AES-256-GCM E2EE, Ed25519 PKI, Zero-Trust device authentication, tamper detection & secure gateways (Team 9)'],
+    ['Testing & Quality Director', 'Disconnection tests, chunk corruption fault injection, thermal/battery validation & disaster recovery (Team 11)'],
+    ['Production & Operations Director', 'Hardware & GPU procurement, infrastructure deployment, 6-phase execution, compliance & commercialization (Team 12)'],
+  ];
+
+  const TECH_STACK_7 = [
+    ['Mobile Development', 'Android SDK · Kotlin · Flutter · BLE · Wi-Fi Direct', 'M2/M3 Kotlin Pack + Discovery Live'],
+    ['Networking', 'Bluetooth · Wi-Fi Direct · MANET · DTN · Bundle Protocol v7 · Store-and-Forward', 'RFC 9171 Live + Dual-Relay Failover'],
+    ['Backend', 'Python · FastAPI · PostgreSQL · Redis · RabbitMQ (Node/SQLite3 Prototype)', 'SQLite3 WAL Live + REST Control Plane'],
+    ['AI & Rendering', 'PyTorch · ComfyUI · Stable Diffusion · CUDA · TensorRT · Blender · FFmpeg', 'M5/M6 ComfyUI, AV1 & Cycles Pipelines'],
+    ['Infrastructure', 'Linux · Docker · Kubernetes · NVIDIA GPU · MinIO · Object Storage', 'Disk Object Store + 16 Deployment Packs'],
+    ['Security', 'TLS · AES-256-GCM · Ed25519 · Public Key Infrastructure · Zero Trust', 'M1 Root CA + Signed CRL Live'],
+    ['Monitoring', 'Prometheus · Grafana · System Health & Network Performance Telemetry', 'Live /metrics Exposition Active'],
+  ];
+
+  const ROADMAP_PHASES_6 = [
+    {
+      id: 1,
+      short: 'Phase 1',
+      title: 'Offline Mesh Prototype',
+      milestones: 'Milestones M1–M2 · Verified 6/6 Tests',
+      items: ['Android-to-Android communication', 'Bluetooth / Wi-Fi Direct connectivity', 'Automatic device discovery', 'Store-and-forward file transfer', 'Multi-hop communication', 'Automatic chunk recovery'],
+    },
+    {
+      id: 2,
+      short: 'Phase 2',
+      title: 'Sneakernet Job Engine',
+      milestones: 'Milestone M3 · SQLite3 WAL + E2EE Live',
+      items: ['BPv7 job packaging & schema', 'Persistent SQLite/Room task queue', 'Deterministic job identification', 'End-to-end AES-256-GCM + Ed25519 encryption', 'Selective delta transfer resumption', 'Offline status tracking & synchronization'],
+    },
+    {
+      id: 3,
+      short: 'Phase 3',
+      title: 'Satellite Gateway Integration',
+      milestones: 'Milestones M8–M9 · Verified 8/8 Tests',
+      items: ['Authorized satellite terminal integration', 'Industrial Linux gateway software', 'DTN-based contact-window transmission', 'Ka/Ku-band uplink & downlink management', 'Multi-hour blackout & link interruption recovery', 'India DoT / WPC / IN-SPACe / MHA Zero-RF compliance'],
+    },
+    {
+      id: 4,
+      short: 'Phase 4',
+      title: 'Ground GPU Render Farm',
+      milestones: 'Milestones M4–M7 · Verified 8/8 Tests',
+      items: ['Hybrid own + cloud GPU server infrastructure', 'ComfyUI / Stable Diffusion AI image generation', 'PyTorch / FFmpeg AV1 AI video generation', 'Headless Blender Cycles distributed 3D rendering', 'Intelligent VRAM-aware distributed scheduling', 'Adaptive result compression & MinIO object staging'],
+    },
+    {
+      id: 5,
+      short: 'Phase 5',
+      title: 'End-to-End Integration',
+      milestones: 'Core Acceptance Suite · Verified 10/10 Tests',
+      items: ['Phone-to-phone multi-hop job routing', 'Satellite gateway DTN handoff & uplink', 'Ground GPU rendering & checkpoint verification', 'Compressed return-result delivery to origin phone', 'End-to-end cryptographic integrity validation', 'Network disconnection, reboot & fault recovery testing'],
+    },
+    {
+      id: 6,
+      short: 'Phase 6',
+      title: 'Production-Ready Ecosystem',
+      milestones: 'Milestone M10 · Verified 6/6 Tests (38/38 Total)',
+      items: ['4-region federated ground stations (Bengaluru, Leh, Singapore, Svalbard)', 'Predictive Contact-Graph Routing (CGR) with 10 Gbps OISL failover', 'Zero-Trust PKI revocation & hardened compliance', 'Autonomous cost / latency / carbon workload placement', 'Kubernetes & Spot GPU elastic scaling', 'Commercial & remote-community deployment documentation'],
+    },
+  ];
+
   function esc(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -374,6 +456,50 @@
     `;
   }
 
+  function renderDataFlow14(mesh) {
+    const el = document.getElementById('mission-flow-14');
+    const metaEl = document.getElementById('flow14-meta');
+    if (!el || !mesh) return;
+
+    const userJobs = (mesh.nodes && mesh.nodes.user && mesh.nodes.user.jobs) || [];
+    const latestJob = userJobs[0] || null;
+    let activeStage = latestJob ? Number(latestJob.stage_index || 1) : 0;
+
+    // Infer transit hop stage smoothly when bundles are moving across relays/gateway before final delivery
+    if (latestJob && latestJob.state !== 'DELIVERED') {
+      const pendingAt = (id) => {
+        const n = (mesh.nodes_list || []).find((x) => x.node_id === id);
+        return n ? n.pending_bundles : 0;
+      };
+      if (pendingAt('ground-gpu-01') > 0) activeStage = Math.max(activeStage, 9);
+      else if (pendingAt('sat-gateway-01') > 0) activeStage = Math.max(activeStage, 5);
+      else if (pendingAt('relay-phone-02') > 0 || pendingAt('relay-phone-03') > 0) activeStage = Math.max(activeStage, 4);
+      else if (pendingAt('remote-phone-01') > 0) activeStage = Math.max(activeStage, 2);
+    }
+
+    if (metaEl) {
+      metaEl.textContent = latestJob
+        ? `${latestJob.job_id} · Stage ${activeStage}/14 (${latestJob.state}) · Mobile carriers → LEO Space Bridge → Ground GPU Farm`
+        : 'Mobile devices act as carriers & relays · Ground GPUs execute heavy AI rendering';
+    }
+
+    el.innerHTML = DATA_FLOW_14.map(([num, label]) => {
+      const isDone = activeStage > 0 && (num < activeStage || (activeStage === 14 && num === 14));
+      const isCurrent = activeStage > 0 && num === activeStage && activeStage < 14;
+      const cls = isCurrent ? 'active' : isDone ? 'done' : '';
+      const mark = isCurrent ? '▶' : isDone ? '✓' : '·';
+      return `
+        <div class="flow14-step ${cls}">
+          <div class="flow14-head">
+            <span>${String(num).padStart(2, '0')}</span>
+            <span>${mark}</span>
+          </div>
+          <div class="flow14-label">${esc(label)}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
   function renderMeshView() {
     const mesh = state.mesh;
     if (!mesh) return;
@@ -381,6 +507,7 @@
     document.getElementById('mesh-sat-gate').value = String(Boolean(mesh.enforce_satellite_window));
     renderMissionKpis(mesh);
     renderTopologySvg(mesh);
+    renderDataFlow14(mesh);
 
     const strip = document.getElementById('node-strip');
     strip.innerHTML = mesh.nodes_list
@@ -2169,6 +2296,64 @@
         </div>
       `
     ).join('');
+
+    // Section 17: 7-Director Core Leadership & Command Structure
+    const leadBody = document.getElementById('leadership-table-body');
+    if (leadBody) {
+      leadBody.innerHTML = LEADERSHIP_7.map(
+        ([role, charter]) => `<tr><td style="font-weight:600;white-space:nowrap;">${esc(role)}</td><td>${esc(charter)}</td></tr>`
+      ).join('');
+    }
+
+    // Section 15: Recommended Technology Stack
+    const stackBody = document.getElementById('techstack-table-body');
+    if (stackBody) {
+      stackBody.innerHTML = TECH_STACK_7.map(
+        ([domain, stack, status]) =>
+          `<tr><td style="font-weight:600;white-space:nowrap;">${esc(domain)}</td><td>${esc(stack)}</td><td class="mono state-ok" style="white-space:nowrap;">${esc(status)}</td></tr>`
+      ).join('');
+    }
+
+    // Section 16: Complete 6-Phase Development Roadmap
+    const p6Tabs = document.getElementById('phase6-tabs');
+    const p6Detail = document.getElementById('phase6-detail');
+    if (p6Tabs && p6Detail) {
+      p6Tabs.innerHTML = ROADMAP_PHASES_6.map(
+        (p, idx) => `<button type="button" class="seg-btn ${idx === 0 ? 'active' : ''}" data-phase6="${p.id}">${esc(p.short)}</button>`
+      ).join('');
+
+      function renderPhase6(id) {
+        const p = ROADMAP_PHASES_6.find((x) => x.id === Number(id)) || ROADMAP_PHASES_6[0];
+        p6Tabs.querySelectorAll('.seg-btn').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.phase6) === p.id);
+        });
+        p6Detail.innerHTML = `
+          <div style="margin-bottom:12px;">
+            <strong style="font-size:0.96rem;">Phase ${p.id}: ${esc(p.title)}</strong>
+            <div class="meta-line" style="margin-top:4px;">
+              <span class="mono state-ok">${esc(p.milestones)}</span>
+            </div>
+          </div>
+          <div class="stage-grid">
+            ${p.items
+              .map(
+                (item, idx) => `
+                <div class="stage-item">
+                  <div class="stage-num">Deliverable ${p.id}.${idx + 1}</div>
+                  <div class="stage-desc" style="color:var(--text-primary);margin-top:4px;">${esc(item)}</div>
+                </div>
+              `
+              )
+              .join('')}
+          </div>
+        `;
+      }
+
+      p6Tabs.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.addEventListener('click', () => renderPhase6(btn.dataset.phase6));
+      });
+      renderPhase6(1);
+    }
   }
 
   // --- MILESTONE 10 GLOBAL SPACE NETWORK & MULTI-REGION CGR LAB ---

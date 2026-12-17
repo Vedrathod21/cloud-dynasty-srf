@@ -1,6 +1,6 @@
 /**
- * SRF-001 Backend · Job Lifecycle & Registry
- * Cloud Dynasty Research Prototype (migrated from backend/job.py)
+ * SRF-001 Backend · Distributed Job Lifecycle & Registry
+ * Supports AI Image Generation, AI Video Generation, and 3D Blender Rendering
  */
 
 import crypto from 'node:crypto';
@@ -10,9 +10,11 @@ export enum JobState {
   PACKAGED = 'PACKAGED',
   QUEUED = 'QUEUED',
   IN_TRANSIT = 'IN_TRANSIT',
+  HELD_SATELLITE = 'HELD_SATELLITE',
   RECEIVED = 'RECEIVED',
   SCHEDULED = 'SCHEDULED',
   RENDERING = 'RENDERING',
+  COMPRESSING = 'COMPRESSING',
   COMPLETED = 'COMPLETED',
   RETURNING = 'RETURNING',
   DELIVERED = 'DELIVERED',
@@ -21,53 +23,79 @@ export enum JobState {
   CANCELLED = 'CANCELLED',
 }
 
+export type WorkloadType = 'image_generation' | 'video_generation' | 'blender_render';
+
 export interface JobDict {
   job_id: string;
-  job_type: string;
+  job_type: WorkloadType;
   source_node: string;
   prompt: string;
   width: number;
   height: number;
   priority: string;
+  codec: string;
   state: JobState;
   created_at: number;
   updated_at: number;
   result_path: string | null;
   result_hash: string | null;
   error: string | null;
+  stage_index: number;
   metadata: Record<string, unknown>;
 }
 
+const STATE_TO_STAGE: Record<JobState, number> = {
+  [JobState.CREATED]: 1,
+  [JobState.PACKAGED]: 2,
+  [JobState.QUEUED]: 3,
+  [JobState.IN_TRANSIT]: 4,
+  [JobState.HELD_SATELLITE]: 5,
+  [JobState.RECEIVED]: 8,
+  [JobState.SCHEDULED]: 9,
+  [JobState.RENDERING]: 10,
+  [JobState.COMPRESSING]: 11,
+  [JobState.COMPLETED]: 11,
+  [JobState.RETURNING]: 12,
+  [JobState.DELIVERED]: 14,
+  [JobState.FAILED]: 10,
+  [JobState.EXPIRED]: 5,
+  [JobState.CANCELLED]: 1,
+};
+
 export class Job {
   job_id: string;
-  job_type: string;
+  job_type: WorkloadType;
   source_node: string;
   prompt: string;
   width: number;
   height: number;
   priority: string;
+  codec: string;
   state: JobState;
   created_at: number;
   updated_at: number;
   result_path: string | null;
   result_hash: string | null;
   error: string | null;
+  stage_index: number;
   metadata: Record<string, unknown>;
 
   constructor(params: {
     job_id: string;
-    job_type: string;
+    job_type: WorkloadType;
     source_node: string;
     prompt: string;
     width?: number;
     height?: number;
     priority?: string;
+    codec?: string;
     state?: JobState;
     created_at?: number;
     updated_at?: number;
     result_path?: string | null;
     result_hash?: string | null;
     error?: string | null;
+    stage_index?: number;
     metadata?: Record<string, unknown>;
   }) {
     const now = Date.now() / 1000;
@@ -75,20 +103,23 @@ export class Job {
     this.job_type = params.job_type;
     this.source_node = params.source_node;
     this.prompt = params.prompt;
-    this.width = params.width ?? 512;
-    this.height = params.height ?? 512;
+    this.width = params.width ?? 640;
+    this.height = params.height ?? 480;
     this.priority = params.priority ?? 'normal';
+    this.codec = params.codec ?? 'zstd-png';
     this.state = params.state ?? JobState.CREATED;
     this.created_at = params.created_at ?? now;
     this.updated_at = params.updated_at ?? now;
     this.result_path = params.result_path ?? null;
     this.result_hash = params.result_hash ?? null;
     this.error = params.error ?? null;
+    this.stage_index = params.stage_index ?? STATE_TO_STAGE[this.state] ?? 1;
     this.metadata = params.metadata ? { ...params.metadata } : {};
   }
 
-  transition(newState: JobState): void {
+  transition(newState: JobState, explicitStage?: number): void {
     this.state = newState;
+    this.stage_index = explicitStage ?? STATE_TO_STAGE[newState] ?? this.stage_index;
     this.updated_at = Date.now() / 1000;
   }
 
@@ -101,12 +132,14 @@ export class Job {
       width: this.width,
       height: this.height,
       priority: this.priority,
+      codec: this.codec,
       state: this.state,
       created_at: this.created_at,
       updated_at: this.updated_at,
       result_path: this.result_path,
       result_hash: this.result_hash,
       error: this.error,
+      stage_index: this.stage_index,
       metadata: { ...this.metadata },
     };
   }
@@ -120,19 +153,17 @@ export class Job {
   }
 }
 
-/**
- * In-memory JobRegistry (replaces filesystem JSON storage for ephemeral AI Studio container).
- */
 export class JobRegistry {
   private readonly store = new Map<string, JobDict>();
 
   create(params: {
-    job_type: string;
+    job_type: WorkloadType;
     source_node: string;
     prompt: string;
     width?: number;
     height?: number;
     priority?: string;
+    codec?: string;
     metadata?: Record<string, unknown>;
   }): Job {
     const idHex = crypto.randomBytes(6).toString('hex').toUpperCase();
@@ -141,9 +172,10 @@ export class JobRegistry {
       job_type: params.job_type,
       source_node: params.source_node,
       prompt: params.prompt,
-      width: params.width ?? 512,
-      height: params.height ?? 512,
+      width: params.width ?? 640,
+      height: params.height ?? 480,
       priority: params.priority ?? 'normal',
+      codec: params.codec ?? 'zstd-png',
       metadata: params.metadata ?? {},
     });
     this.save(job);

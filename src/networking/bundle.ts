@@ -1,7 +1,7 @@
 /**
- * SRF-001 Networking · Simplified Bundle Protocol (BPv7-inspired)
- * Store-Carry-Forward with chunking, integrity and Ed25519 signatures.
- * Cloud Dynasty Research Prototype (migrated from networking/bundle.py)
+ * SRF-001 Networking · Bundle Protocol v7-Inspired Store-Carry-Forward Layer
+ * Supports chunking, SHA-256 integrity, Ed25519 signatures, AES-256-GCM E2EE metadata,
+ * fault injection (chunk corruption/drop), and selective delta chunk recovery.
  */
 
 import crypto from 'node:crypto';
@@ -10,6 +10,8 @@ import { DeviceIdentity, contentHash } from '../security/identity.js';
 export enum BundleStatus {
   PENDING = 'pending',
   IN_TRANSIT = 'in_transit',
+  HELD_NO_CONTACT = 'held_no_contact',
+  CORRUPTED = 'corrupted',
   DELIVERED = 'delivered',
   EXPIRED = 'expired',
   FAILED = 'failed',
@@ -21,14 +23,18 @@ export interface ChunkDict {
   payload_b64: string;
   payload_hash: string;
   offset: number;
+  corrupted?: boolean;
+  missing?: boolean;
 }
 
 export class Chunk {
   readonly chunk_id: number;
   readonly total_chunks: number;
-  readonly payload: Buffer;
+  payload: Buffer;
   readonly payload_hash: string;
   readonly offset: number;
+  corrupted: boolean;
+  missing: boolean;
 
   constructor(params: {
     chunk_id: number;
@@ -36,12 +42,21 @@ export class Chunk {
     payload: Buffer;
     payload_hash: string;
     offset?: number;
+    corrupted?: boolean;
+    missing?: boolean;
   }) {
     this.chunk_id = params.chunk_id;
     this.total_chunks = params.total_chunks;
     this.payload = params.payload;
     this.payload_hash = params.payload_hash;
     this.offset = params.offset ?? 0;
+    this.corrupted = params.corrupted ?? false;
+    this.missing = params.missing ?? false;
+  }
+
+  isHashValid(): boolean {
+    if (this.missing) return false;
+    return contentHash(this.payload) === this.payload_hash;
   }
 
   toDict(): ChunkDict {
@@ -51,6 +66,23 @@ export class Chunk {
       payload_b64: this.payload.toString('base64'),
       payload_hash: this.payload_hash,
       offset: this.offset,
+      corrupted: this.corrupted,
+      missing: this.missing,
+    };
+  }
+
+  toSummary() {
+    const hashValid = this.isHashValid();
+    return {
+      chunk_id: this.chunk_id,
+      total_chunks: this.total_chunks,
+      bytes: this.payload.length,
+      offset: this.offset,
+      expected_hash: this.payload_hash.slice(0, 12),
+      actual_hash: this.missing ? 'MISSING' : contentHash(this.payload).slice(0, 12),
+      valid: hashValid && !this.missing,
+      missing: this.missing,
+      corrupted: !hashValid && !this.missing,
     };
   }
 
@@ -61,6 +93,8 @@ export class Chunk {
       payload: Buffer.from(d.payload_b64, 'base64'),
       payload_hash: d.payload_hash,
       offset: d.offset ?? 0,
+      corrupted: d.corrupted ?? false,
+      missing: d.missing ?? false,
     });
   }
 }
@@ -79,6 +113,7 @@ export interface BundleDict {
   signature: string | null;
   hop_count: number;
   max_hops: number;
+  route_trace: string[];
 }
 
 function canonicalSort(value: unknown): unknown {
@@ -110,6 +145,7 @@ export class Bundle {
   signature: string | null;
   hop_count: number;
   max_hops: number;
+  route_trace: string[];
 
   constructor(params: {
     bundle_id: string;
@@ -125,6 +161,7 @@ export class Bundle {
     signature?: string | null;
     hop_count?: number;
     max_hops?: number;
+    route_trace?: string[];
   }) {
     this.bundle_id = params.bundle_id;
     this.job_id = params.job_id;
@@ -139,6 +176,7 @@ export class Bundle {
     this.signature = params.signature ?? null;
     this.hop_count = params.hop_count ?? 0;
     this.max_hops = params.max_hops ?? 16;
+    this.route_trace = params.route_trace ? [...params.route_trace] : [params.source_node];
   }
 
   private canonicalBytes(): Buffer {
@@ -168,10 +206,14 @@ export class Bundle {
   }
 
   isComplete(): boolean {
-    if (this.chunks.length === 0) {
-      return false;
-    }
-    return this.chunks.length === this.chunks[0].total_chunks;
+    if (this.chunks.length === 0) return false;
+    const expected = this.chunks[0].total_chunks;
+    if (this.chunks.length !== expected) return false;
+    return this.chunks.every((c) => !c.missing && c.isHashValid());
+  }
+
+  damagedChunkIds(): number[] {
+    return this.chunks.filter((c) => c.missing || !c.isHashValid()).map((c) => c.chunk_id);
   }
 
   reassemble(): Buffer {
@@ -194,11 +236,13 @@ export class Bundle {
       signature: this.signature,
       hop_count: this.hop_count,
       max_hops: this.max_hops,
+      route_trace: [...this.route_trace],
     };
   }
 
   toSummary() {
     const totalBytes = this.chunks.reduce((acc, c) => acc + c.payload.length, 0);
+    const damaged = this.damagedChunkIds();
     return {
       bundle_id: this.bundle_id,
       job_id: this.job_id,
@@ -210,12 +254,17 @@ export class Bundle {
       status: this.status,
       chunk_count: this.chunks.length,
       total_chunks: this.chunks[0]?.total_chunks ?? 0,
+      healthy_chunks: this.chunks.length - damaged.length,
+      damaged_chunk_ids: damaged,
       payload_bytes: totalBytes,
       metadata: { ...this.metadata },
+      encrypted: Boolean(this.metadata.e2ee_algorithm),
       signed: Boolean(this.signature),
       signature_preview: this.signature ? `${this.signature.slice(0, 20)}...` : null,
       hop_count: this.hop_count,
       max_hops: this.max_hops,
+      route_trace: [...this.route_trace],
+      chunks: this.chunks.map((c) => c.toSummary()),
     };
   }
 
@@ -234,6 +283,7 @@ export class Bundle {
       signature: d.signature ?? null,
       hop_count: d.hop_count ?? 0,
       max_hops: d.max_hops ?? 16,
+      route_trace: d.route_trace ?? [d.source_node],
     });
   }
 }
@@ -249,7 +299,7 @@ export function createBundle(params: {
   priority?: string;
   metadata?: Record<string, unknown>;
 }): Bundle {
-  const chunkSize = params.chunkSize ?? 64 * 1024;
+  const chunkSize = Math.max(256, params.chunkSize ?? 8 * 1024);
   const ttlSeconds = params.ttlSeconds ?? 86400 * 7;
   const now = Date.now() / 1000;
   const chunks: Chunk[] = [];
@@ -258,7 +308,7 @@ export function createBundle(params: {
   for (let i = 0; i < total; i++) {
     const start = i * chunkSize;
     const end = Math.min(start + chunkSize, params.payload.length);
-    const piece = params.payload.subarray(start, end);
+    const piece = Buffer.from(params.payload.subarray(start, end));
     chunks.push(
       new Chunk({
         chunk_id: i,
@@ -280,14 +330,12 @@ export function createBundle(params: {
     priority: params.priority ?? 'normal',
     chunks,
     metadata: params.metadata ?? {},
+    route_trace: [params.source],
   });
   bundle.sign(params.identity);
   return bundle;
 }
 
-/**
- * In-memory PersistentQueue (replaces filesystem JSON queue for ephemeral AI Studio container).
- */
 export class PersistentQueue {
   private readonly store = new Map<string, BundleDict>();
 
@@ -308,7 +356,10 @@ export class PersistentQueue {
 
   listPending(): Bundle[] {
     return this.listAll().filter(
-      (b) => b.status === BundleStatus.PENDING || b.status === BundleStatus.IN_TRANSIT
+      (b) =>
+        b.status === BundleStatus.PENDING ||
+        b.status === BundleStatus.IN_TRANSIT ||
+        b.status === BundleStatus.HELD_NO_CONTACT
     );
   }
 

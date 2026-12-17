@@ -1,0 +1,13 @@
+{
+  "job_id": "SRF-JOB-334AFE7E390C",
+  "engine": "blender-cycles-4.3",
+  "resolution": "640x480",
+  "samples": 128,
+  "total_frames": 24,
+  "prompt": "Isometric 3D Blender Cycles animation of Himalayan solar microgrid and Ka-band satellite tracker",
+  "workers_allocated": [
+    "own-gpu-01",
+    "own-gpu-02",
+    "cloud-h100-01"
+  ]
+}

@@ -244,12 +244,19 @@
       </div>
     </section>
 
-    <!-- VIEW 3: HYBRID OWN + CLOUD GPU RENDER FARM -->
+    <!-- VIEW 3: HYBRID OWN + CLOUD GPU RENDER FARM (M4–M7) -->
     <section id="view-farm" class="view-section">
+      <div class="kpi-strip" id="m4m7-kpis"></div>
+
       <div class="panel" style="margin-bottom:20px;">
         <div class="panel-header">
-          <h2 class="panel-title">Intelligent Hybrid Compute Scheduler (Own GPU + Cloud GPU)</h2>
-          <div class="meta-line" id="farm-spend-meta">Loading cluster policy...</div>
+          <div>
+            <h2 class="panel-title">Intelligent Hybrid Compute Scheduler (Own GPU + Cloud GPU)</h2>
+            <div class="meta-line" id="farm-spend-meta">Loading cluster policy...</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary btn-sm" id="btn-m7-provision">+ Provision Cloud GPU (L40S Spot)</button>
+          </div>
         </div>
         <div class="field-row-3" style="align-items:end;margin-bottom:16px;">
           <div class="field" style="margin-bottom:0;">
@@ -277,19 +284,124 @@
         <div class="four-col" id="gpu-cluster-cards"></div>
       </div>
 
+      <!-- MILESTONES 4–7 GROUND FARM, DISTRIBUTED BLENDER & HYBRID CLOUD LAB -->
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Milestones 4–7 Render Farm Lab (Object Store · ComfyUI · Distributed Blender · Cloud Adapter)</h2>
+            <div class="meta-line" id="m4m7-meta">Loading M4–M7 storage, models, and billing telemetry...</div>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary btn-sm" id="btn-run-m4m7-qa">Run M4–M7 Suite (8 Tests)</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:16px;">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Milestone</th><th>Verification Check</th><th>Status</th><th>Runtime</th><th>Evidence</th></tr>
+            </thead>
+            <tbody id="m4m7-qa-body">
+              <tr><td colspan="6" style="color:var(--text-muted);">Click "Run M4–M7 Suite (8 Tests)" to verify disk-backed MinIO-compatible object storage, pre-cached Model Registry, ComfyUI seed/LoRA/ControlNet graphs, 24 GB AI video routing, distributed Blender mid-render GPU crash recovery, dynamic cloud GPU provisioning/teardown, and strict cost-cap guardrails.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="two-col" style="margin-bottom:16px;">
+          <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.88rem;">M4 · Ground NVMe Model Registry &amp; Object Store</strong>
+              <span class="meta-line mono" id="m4-store-meta">data/object-store/</span>
+            </div>
+            <div class="table-wrap" style="margin-bottom:10px;">
+              <table>
+                <thead><tr><th>Model Artifact</th><th>VRAM</th><th>Size</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="m4-models-body"></tbody>
+              </table>
+            </div>
+            <div class="meta-line mono" id="m4-buckets-summary" style="font-size:0.74rem;"></div>
+          </div>
+
+          <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.88rem;">M6 · Distributed 3D Blender Frame Split &amp; Crash Recovery</strong>
+              <span class="meta-line mono" id="m6-blender-meta">Checkpointed Cycles</span>
+            </div>
+            <div class="field-row" style="margin-bottom:10px;">
+              <select id="m6-frame-count">
+                <option value="16">16 Frames</option>
+                <option value="24" selected>24 Frames (Default)</option>
+                <option value="36">36 Frames (Heavy)</option>
+              </select>
+              <div style="display:flex;gap:6px;">
+                <select id="m6-crash-mode" style="flex:1;">
+                  <option value="true" selected>Inject Mid-Render GPU Crash</option>
+                  <option value="false">Clean Multi-GPU Split</option>
+                </select>
+                <button class="btn btn-primary btn-sm" id="btn-m6-blender-run">Run Split</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:200px;overflow-y:auto;">
+              <table>
+                <thead><tr><th>Batch</th><th>Frames</th><th>Worker</th><th>Status / Recovery</th></tr></thead>
+                <tbody id="m6-batches-body">
+                  <tr><td colspan="4" style="color:var(--text-muted);">Click "Run Split" to distribute Blender frames across idle GPUs and test zero-loss crash checkpoint recovery.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.88rem;">M7 · Hybrid Cloud GPU Billing Ledger</strong>
+              <span class="meta-line mono" id="m7-billing-meta">$0.000 total</span>
+            </div>
+            <div class="table-wrap" style="max-height:220px;overflow-y:auto;">
+              <table>
+                <thead><tr><th>Event</th><th>Worker</th><th>Cost</th><th>Detail</th></tr></thead>
+                <tbody id="m7-billing-body">
+                  <tr><td colspan="4" style="color:var(--text-muted);">No cloud GPU charges yet — Own GPUs handle baseline work at $0.00/hr.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:0.88rem;">M4–M7 · GPU Farm Deployment Scaffolds</strong>
+              <div class="segmented" id="m4m7-scaffold-tabs" style="overflow-x:auto;max-width:100%;"></div>
+            </div>
+            <pre class="log-box" id="m4m7-scaffold-code" style="max-height:190px;">Select a Docker Compose, ComfyUI, Blender, or Cloud Adapter file above to inspect source code.</pre>
+          </div>
+        </div>
+      </div>
+
       <div class="two-col" style="margin-bottom:20px;">
         <div class="panel">
           <div class="panel-header">
-            <h2 class="panel-title">Direct Ground Farm Job API</h2>
+            <h2 class="panel-title">Direct Ground Farm Job API (M5 ComfyUI / Video / 3D)</h2>
             <div class="meta-line">POST /api/v1/jobs · Hard VRAM &amp; engine scheduling</div>
           </div>
-          <div class="field">
-            <label for="api-workload">Workload Type</label>
-            <select id="api-workload">
-              <option value="image_generation">AI Image Generation (ComfyUI / SDXL)</option>
-              <option value="video_generation">AI Video Generation (AV1 Storyboard · 24GB VRAM)</option>
-              <option value="blender_render">3D Rendering (Blender Cycles CUDA · 16GB VRAM)</option>
-            </select>
+          <div class="field-row">
+            <div class="field">
+              <label for="api-workload">Workload Type</label>
+              <select id="api-workload">
+                <option value="image_generation">AI Image Generation (ComfyUI / SDXL)</option>
+                <option value="video_generation">AI Video Generation (AV1 Storyboard · 24GB VRAM)</option>
+                <option value="blender_render">3D Rendering (Blender Cycles CUDA · 16GB VRAM)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="api-model">Pre-Cached Model</label>
+              <select id="api-model">
+                <option value="sdxl-turbo-1.0">sdxl-turbo-1.0 (8 GB)</option>
+                <option value="flux-schnell-fp8">flux-schnell-fp8 (16 GB)</option>
+                <option value="wan2.1-i2v-14b">wan2.1-i2v-14b (24 GB)</option>
+                <option value="blender-cycles-4.3">blender-cycles-4.3 (12 GB)</option>
+              </select>
+            </div>
           </div>
           <div class="field">
             <label for="api-prompt">Prompt</label>
@@ -313,6 +425,16 @@
               </select>
             </div>
           </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="api-seed">Seed (Optional)</label>
+              <input id="api-seed" type="number" placeholder="Auto SHA-256 seed" />
+            </div>
+            <div class="field">
+              <label for="api-lora">LoRA Weight (Optional)</label>
+              <input id="api-lora" type="text" placeholder="e.g. terrain_detail_v1.safetensors" />
+            </div>
+          </div>
           <div class="btn-group">
             <button class="btn btn-primary" id="btn-api-submit">Schedule &amp; Render Job</button>
             <button class="btn btn-secondary" id="btn-health-check">Check Health API</button>
@@ -327,7 +449,7 @@
           <div class="render-preview" id="api-preview" style="margin-bottom:12px;">
             <span style="color:var(--text-muted);font-size:0.84rem;">Rendered output preview will appear here.</span>
           </div>
-          <pre class="log-box" id="api-response" style="max-height:170px;">{}</pre>
+          <pre class="log-box" id="api-response" style="max-height:190px;">{}</pre>
         </div>
       </div>
 

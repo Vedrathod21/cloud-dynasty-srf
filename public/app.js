@@ -134,6 +134,7 @@
     if (viewName === 'farm') {
       loadCluster();
       loadJobs();
+      loadM4M7();
     }
     if (viewName === 'security') {
       renderSecurityView();
@@ -760,6 +761,11 @@
             <button class="preset-btn worker-state-btn" data-worker="${esc(w.worker_id)}" data-state="idle">Idle</button>
             <button class="preset-btn worker-state-btn" data-worker="${esc(w.worker_id)}" data-state="busy">Busy</button>
             <button class="preset-btn worker-state-btn" data-worker="${esc(w.worker_id)}" data-state="offline">Offline</button>
+            ${
+              w.tier === 'cloud' && w.worker_id !== 'cloud-a100-01' && w.worker_id !== 'cloud-h100-01'
+                ? `<button class="preset-btn worker-term-btn" data-worker="${esc(w.worker_id)}" style="color:var(--err);">Term</button>`
+                : ''
+            }
           </div>
         </div>
       `
@@ -768,6 +774,17 @@
 
     cardsEl.querySelectorAll('.worker-state-btn').forEach((btn) => {
       btn.addEventListener('click', () => setWorkerState(btn.dataset.worker, btn.dataset.state));
+    });
+    cardsEl.querySelectorAll('.worker-term-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await fetch('/api/v1/m4-m7/cloud/terminate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ worker_id: btn.dataset.worker }),
+        });
+        loadCluster();
+        loadM4M7();
+      });
     });
   }
 
@@ -869,28 +886,251 @@
   });
 
   document.getElementById('btn-api-submit').addEventListener('click', async () => {
+    const seedVal = document.getElementById('api-seed').value.trim();
+    const loraVal = document.getElementById('api-lora').value.trim();
+    const payload = {
+      job_type: document.getElementById('api-workload').value,
+      model_id: document.getElementById('api-model').value,
+      priority: document.getElementById('api-priority').value,
+      input: {
+        prompt: document.getElementById('api-prompt').value,
+        width: Number(document.getElementById('api-width').value),
+        height: Number(document.getElementById('api-height').value),
+      },
+    };
+    if (seedVal !== '' && Number.isFinite(Number(seedVal))) payload.seed = Number(seedVal);
+    if (loraVal) payload.lora = loraVal;
+
     const res = await fetch('/api/v1/jobs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        job_type: document.getElementById('api-workload').value,
-        priority: document.getElementById('api-priority').value,
-        input: {
-          prompt: document.getElementById('api-prompt').value,
-          width: Number(document.getElementById('api-width').value),
-          height: Number(document.getElementById('api-height').value),
-        },
-      }),
+      body: JSON.stringify(payload),
     });
     const job = await res.json();
     inspectJobInFarm(job);
     loadJobs();
     loadCluster();
+    loadM4M7();
   });
 
   document.getElementById('btn-health-check').addEventListener('click', async () => {
     const res = await fetch('/health');
     document.getElementById('api-response').textContent = JSON.stringify(await res.json(), null, 2);
+  });
+
+  // --- M4–M7 RENDER FARM LAB HANDLERS ---
+  let activeM4M7ScaffoldKey = 'compose';
+
+  async function loadM4M7ScaffoldSource(key) {
+    activeM4M7ScaffoldKey = key;
+    document.querySelectorAll('#m4m7-scaffold-tabs .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.key === key);
+    });
+    const res = await fetch(`/api/v1/m4-m7/scaffold/${encodeURIComponent(key)}`);
+    const data = await res.json();
+    document.getElementById('m4m7-scaffold-code').textContent = `# ${data.relPath}\n\n${data.content || ''}`;
+  }
+
+  function renderDistributedBlenderReport(report) {
+    if (!report) return;
+    document.getElementById('m6-blender-meta').textContent =
+      `${report.job_id} · ${report.total_frames} frames · ${report.frames_lost} lost`;
+    document.getElementById('m6-batches-body').innerHTML = (report.batches || [])
+      .map((b) => {
+        const statusLabel =
+          b.status === 'crashed_partial'
+            ? '▲ CRASHED (Checkpointed)'
+            : b.status === 'recovered_completed'
+              ? `● RECOVERED → ${b.recovered_by_worker_id}`
+              : '● COMPLETED';
+        const tone =
+          b.status === 'crashed_partial' ? 'state-warn' : 'state-ok';
+        return `
+          <tr>
+            <td class="mono" style="font-size:0.74rem;">${esc(b.batch_id)}</td>
+            <td class="mono" style="font-size:0.74rem;">${b.frame_start}–${b.frame_end} (${b.completed_frames.length})</td>
+            <td class="mono" style="font-size:0.74rem;">${esc(b.recovered_by_worker_id || b.assigned_worker_id)}</td>
+            <td class="mono ${tone}" style="font-size:0.73rem;">${esc(statusLabel)}</td>
+          </tr>
+        `;
+      })
+      .join('');
+  }
+
+  async function loadM4M7() {
+    const res = await fetch('/api/v1/m4-m7/status');
+    const data = await res.json();
+    const store = data.object_store;
+    const models = data.models || [];
+    const billing = data.cloud_billing;
+    const scaffolds = data.scaffolds || [];
+
+    const stagedCount = models.filter((m) => m.staged_on_ground_nvme).length;
+    document.getElementById('m4m7-meta').textContent =
+      `${data.milestone_range} · ${store.storage_root} (${store.total_objects} objects, ${formatBytes(store.total_bytes)}) · ${stagedCount}/${models.length} models NVMe-staged`;
+
+    document.getElementById('m4m7-kpis').innerHTML = `
+      <div class="kpi-cell">
+        <div class="kpi-label">M4 Disk Object Store</div>
+        <div class="kpi-value">${store.total_objects}<span class="kpi-unit">objs</span></div>
+        <div class="kpi-sub">${formatBytes(store.total_bytes)} · S3/MinIO layout</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">M4/M5 Model Registry</div>
+        <div class="kpi-value">${stagedCount}/${models.length}<span class="kpi-unit">staged</span></div>
+        <div class="kpi-sub">SDXL · FLUX · Wan2.1 · Blender 4.3</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">M6 Blender Checkpoints</div>
+        <div class="kpi-value">${store.buckets.checkpoints.objects}<span class="kpi-unit">files</span></div>
+        <div class="kpi-sub">${(data.distributed_blender_history || []).length} distributed runs logged</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">M7 Hybrid Cloud Ledger</div>
+        <div class="kpi-value">$${billing.total_cloud_spend_usd.toFixed(3)}</div>
+        <div class="kpi-sub">${billing.active_cloud_workers} cloud active · cap $${billing.max_cloud_cost_per_job_usd.toFixed(2)}/job</div>
+      </div>
+    `;
+
+    document.getElementById('m4-store-meta').textContent = `${store.storage_root} (${formatBytes(store.total_bytes)})`;
+    document.getElementById('m4-buckets-summary').textContent =
+      `Buckets: inputs (${store.buckets.inputs.objects}) · checkpoints (${store.buckets.checkpoints.objects}) · outputs (${store.buckets.outputs.objects})`;
+
+    const modelsBody = document.getElementById('m4-models-body');
+    modelsBody.innerHTML = models
+      .map(
+        (m) => `
+        <tr>
+          <td class="mono" style="font-size:0.74rem;">${esc(m.model_id)}</td>
+          <td class="mono" style="font-size:0.74rem;">${m.min_vram_gb} GB</td>
+          <td class="mono" style="font-size:0.74rem;">${m.disk_footprint_gb} GB</td>
+          <td class="mono ${m.staged_on_ground_nvme ? 'state-ok' : 'state-warn'}" style="font-size:0.73rem;">${m.staged_on_ground_nvme ? '● STAGED' : '○ EVICTED'}</td>
+          <td>
+            <button class="preset-btn m4-stage-btn" data-model="${esc(m.model_id)}" data-staged="${m.staged_on_ground_nvme ? 'false' : 'true'}">
+              ${m.staged_on_ground_nvme ? 'Evict' : 'Stage'}
+            </button>
+          </td>
+        </tr>
+      `
+      )
+      .join('');
+
+    modelsBody.querySelectorAll('.m4-stage-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await fetch(`/api/v1/m4-m7/models/${encodeURIComponent(btn.dataset.model)}/stage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ staged: btn.dataset.staged === 'true' }),
+        });
+        loadM4M7();
+      });
+    });
+
+    if (data.distributed_blender_history && data.distributed_blender_history.length > 0) {
+      renderDistributedBlenderReport(data.distributed_blender_history[0]);
+    }
+
+    document.getElementById('m7-billing-meta').textContent =
+      `$${billing.total_cloud_spend_usd.toFixed(4)} · ${billing.recent_entries.length} entries`;
+    document.getElementById('m7-billing-body').innerHTML = billing.recent_entries.length
+      ? billing.recent_entries
+          .map(
+            (e) => `
+          <tr>
+            <td class="mono" style="font-size:0.72rem;">${esc(e.event)}</td>
+            <td class="mono" style="font-size:0.72rem;">${esc(e.worker_id)}</td>
+            <td class="mono" style="font-size:0.72rem;">$${e.cost_usd.toFixed(4)}</td>
+            <td style="font-size:0.74rem;color:var(--text-secondary);">${esc(e.note)}</td>
+          </tr>
+        `
+          )
+          .join('')
+      : '<tr><td colspan="4" style="color:var(--text-muted);">No cloud GPU charges yet — Own GPUs handle baseline work at $0.00/hr.</td></tr>';
+
+    const tabsEl = document.getElementById('m4m7-scaffold-tabs');
+    tabsEl.innerHTML = scaffolds
+      .map(
+        (s) =>
+          `<button type="button" class="seg-btn ${s.key === activeM4M7ScaffoldKey ? 'active' : ''}" data-key="${esc(s.key)}">${esc(s.milestone)} · ${esc(s.label.split(' ')[0])}</button>`
+      )
+      .join('');
+    tabsEl.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => loadM4M7ScaffoldSource(btn.dataset.key));
+    });
+    loadM4M7ScaffoldSource(activeM4M7ScaffoldKey);
+  }
+
+  document.getElementById('btn-m7-provision').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-m7-provision');
+    btn.disabled = true;
+    try {
+      await fetch('/api/v1/m4-m7/cloud/provision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: 'RunPod Spot (IN-West)',
+          gpu_model: 'NVIDIA L40S 48GB',
+          vram_gb: 48,
+          hourly_cost_usd: 0.99,
+        }),
+      });
+      await loadCluster();
+      await loadM4M7();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-m6-blender-run').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-m6-blender-run');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/v1/m4-m7/blender/distributed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          total_frames: Number(document.getElementById('m6-frame-count').value),
+          simulate_worker_crash: document.getElementById('m6-crash-mode').value === 'true',
+          prompt: document.getElementById('api-prompt').value,
+        }),
+      });
+      const data = await res.json();
+      if (data.report) renderDistributedBlenderReport(data.report);
+      if (data.job) inspectJobInFarm(data.job);
+      loadJobs();
+      loadCluster();
+      loadM4M7();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-run-m4m7-qa').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-run-m4m7-qa');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/v1/tests/m4-m7', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('m4m7-qa-body').innerHTML = data.results
+        .map(
+          (r) => `
+          <tr>
+            <td class="mono">${esc(r.id)}</td>
+            <td class="mono">${esc(r.milestone)}</td>
+            <td style="font-weight:500;">${esc(r.name)}</td>
+            <td class="mono ${r.passed ? 'state-ok' : 'state-err'}">${r.passed ? '● PASS' : '✖ FAIL'}</td>
+            <td class="mono">${r.ms} ms</td>
+            <td class="mono" style="font-size:0.76rem;color:var(--text-secondary);">${esc(r.detail)}</td>
+          </tr>
+        `
+        )
+        .join('');
+      loadCluster();
+      loadJobs();
+      loadM4M7();
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   // --- VIEW 4: SECURITY, M1–M3 FIELD LAB, FAULT INJECTION & 10-TARGET QA SUITE ---

@@ -15,11 +15,25 @@ import { runBleWifiDiscoveryScan } from './networking/discovery.js';
 import {
   WorkerState,
   executeJob,
+  getResultArtifact,
   gpuCluster,
   registerWorker,
   resultImageStore,
   schedulerPolicy,
 } from './render_farm/worker.js';
+import {
+  objectStore,
+  modelRegistry,
+  setModelStaged,
+} from './render_farm/objectStore.js';
+import {
+  buildComfyUiWorkflowGraph,
+  distributedBlenderHistory,
+  getCloudBillingSummary,
+  provisionCloudGpuInstance,
+  runDistributedBlenderRender,
+  terminateCloudGpuInstance,
+} from './render_farm/pipelines.js';
 import { contentHash, generateIdentity } from './security/identity.js';
 import { OfflineRootPKI } from './security/pki.js';
 import {
@@ -298,6 +312,20 @@ app.post('/api/v1/jobs', (req: Request, res: Response) => {
           ? 'av1-crf36'
           : 'zstd-png';
 
+  const extraMeta: Record<string, unknown> = {};
+  if (typeof req.body?.model_id === 'string' && req.body.model_id.trim()) {
+    extraMeta.model_id = req.body.model_id.trim();
+  }
+  if (typeof req.body?.seed === 'number' && Number.isFinite(req.body.seed)) {
+    extraMeta.seed = Math.floor(req.body.seed);
+  }
+  if (typeof req.body?.lora === 'string' && req.body.lora.trim()) {
+    extraMeta.lora = req.body.lora.trim();
+  }
+  if (typeof req.body?.controlnet === 'string' && req.body.controlnet.trim()) {
+    extraMeta.controlnet = req.body.controlnet.trim();
+  }
+
   const job = apiFarm.jobs.create({
     job_type: jobType,
     source_node: 'api-client',
@@ -306,6 +334,7 @@ app.post('/api/v1/jobs', (req: Request, res: Response) => {
     height,
     priority,
     codec,
+    metadata: extraMeta,
   });
   job.transition(JobState.SCHEDULED, 9);
   const completed = executeJob(job);
@@ -339,9 +368,9 @@ app.get('/api/v1/jobs/:jobId/status', (req: Request, res: Response) => {
   });
 });
 
-// Section 9E: Result Download API
+// Section 9E: Result Download API (reads memory cache or Milestone 4 disk-backed object storage)
 app.get('/api/v1/jobs/:jobId/result', (req: Request, res: Response) => {
-  const img = resultImageStore.get(String(req.params.jobId));
+  const img = getResultArtifact(String(req.params.jobId));
   if (!img) {
     res.status(404).json({ detail: 'Result image not found' });
     return;
@@ -1447,6 +1476,380 @@ app.post('/api/v1/tests/m1-m3', (_req: Request, res: Response) => {
       // ignore cleanup
     }
   }
+
+  const passed = results.filter((r) => r.passed).length;
+  res.json({
+    passed,
+    total: results.length,
+    all_passed: passed === results.length,
+    results,
+  });
+});
+
+// --- Milestones 4–7 Render Farm, Distributed Blender & Hybrid Cloud APIs ---
+
+const M4_M7_SCAFFOLDS: Record<string, { label: string; milestone: string; relPath: string }> = {
+  compose: {
+    label: 'docker-compose.gpu.yml (NVIDIA + MinIO Stack)',
+    milestone: 'M4–M6',
+    relPath: 'packages/render-farm/docker-compose.gpu.yml',
+  },
+  comfyui: {
+    label: 'comfyui-worker-agent.py (ComfyUI GPU Agent)',
+    milestone: 'M4/M5',
+    relPath: 'packages/render-farm/comfyui-worker-agent.py',
+  },
+  blender: {
+    label: 'blender-frame-worker.py (Distributed Cycles)',
+    milestone: 'M6',
+    relPath: 'packages/render-farm/blender-frame-worker.py',
+  },
+  cloud_adapter: {
+    label: 'cloud-gpu-adapter.ts (RunPod Spot Adapter)',
+    milestone: 'M7',
+    relPath: 'packages/render-farm/cloud-gpu-adapter.ts',
+  },
+};
+
+app.get('/api/v1/m4-m7/status', (_req: Request, res: Response) => {
+  res.json({
+    milestone_range: 'M4–M7 (Weeks 9–16)',
+    object_store: objectStore.stats(),
+    models: modelRegistry,
+    distributed_blender_history: distributedBlenderHistory.slice(0, 6),
+    cloud_billing: getCloudBillingSummary(),
+    scaffolds: Object.entries(M4_M7_SCAFFOLDS).map(([key, meta]) => {
+      const fullPath = path.resolve(process.cwd(), meta.relPath);
+      return {
+        key,
+        ...meta,
+        exists: fs.existsSync(fullPath),
+        bytes: fs.existsSync(fullPath) ? fs.statSync(fullPath).size : 0,
+      };
+    }),
+  });
+});
+
+app.post('/api/v1/m4-m7/models/:modelId/stage', (req: Request, res: Response) => {
+  const modelId = String(req.params.modelId);
+  const existing = modelRegistry.find((m) => m.model_id === modelId);
+  if (!existing) {
+    res.status(404).json({ detail: 'Model not found in registry' });
+    return;
+  }
+  const nextStaged =
+    typeof req.body?.staged === 'boolean' ? req.body.staged : !existing.staged_on_ground_nvme;
+  const updated = setModelStaged(modelId, nextStaged);
+  pushLog(
+    `[M4 Model Registry] ${modelId} ${nextStaged ? 'STAGED on ground NVMe cache' : 'EVICTED from NVMe cache'}`
+  );
+  res.json({ model: updated, models: modelRegistry });
+});
+
+app.post('/api/v1/m4-m7/blender/distributed', (req: Request, res: Response) => {
+  const prompt =
+    typeof req.body?.prompt === 'string' && req.body.prompt.trim()
+      ? req.body.prompt.trim()
+      : 'Isometric 3D Blender Cycles animation of Himalayan solar microgrid and Ka-band satellite tracker';
+  const totalFrames = Math.max(8, Math.min(96, Number(req.body?.total_frames) || 24));
+  const simulateCrash =
+    typeof req.body?.simulate_worker_crash === 'boolean' ? req.body.simulate_worker_crash : true;
+  const width = clampDim(req.body?.width, 640);
+  const height = clampDim(req.body?.height, 480);
+
+  const job = apiFarm.jobs.create({
+    job_type: 'blender_render',
+    source_node: 'm6-distributed-orchestrator',
+    prompt,
+    width,
+    height,
+    priority: 'high',
+    codec: 'exr-zstd-png',
+    metadata: { model_id: 'blender-cycles-4.3', total_frames: totalFrames },
+  });
+  job.transition(JobState.SCHEDULED, 9);
+
+  try {
+    const report = runDistributedBlenderRender(job, {
+      total_frames: totalFrames,
+      simulate_worker_crash: simulateCrash,
+    });
+    apiFarm.jobs.save(job);
+    pushLog(
+      `[M6 Blender 3D] ${job.job_id}: ${report.total_frames} frames across ${report.workers_used.join(', ')}${report.crashed_worker_id ? ` (survived ${report.crashed_worker_id} crash: ${report.frames_preserved_by_checkpoint} checkpointed, ${report.frames_reassigned_after_crash} reassigned, 0 lost)` : ''}`
+    );
+    res.json({
+      report,
+      job: job.toDict(),
+      object_store: objectStore.stats(),
+      cloud_billing: getCloudBillingSummary(),
+    });
+  } catch (err) {
+    job.transition(JobState.FAILED, 10);
+    job.error = err instanceof Error ? err.message : String(err);
+    apiFarm.jobs.save(job);
+    res.status(409).json({ detail: job.error, job: job.toDict() });
+  }
+});
+
+app.post('/api/v1/m4-m7/cloud/provision', (req: Request, res: Response) => {
+  const worker = provisionCloudGpuInstance({
+    provider: typeof req.body?.provider === 'string' ? req.body.provider : undefined,
+    gpu_model: typeof req.body?.gpu_model === 'string' ? req.body.gpu_model : undefined,
+    vram_gb: typeof req.body?.vram_gb === 'number' ? req.body.vram_gb : undefined,
+    hourly_cost_usd: typeof req.body?.hourly_cost_usd === 'number' ? req.body.hourly_cost_usd : undefined,
+    worker_id: typeof req.body?.worker_id === 'string' ? req.body.worker_id : undefined,
+  });
+  pushLog(
+    `[M7 Cloud Adapter] Provisioned ${worker.worker_id} (${worker.gpu_model}, ${worker.vram_gb}GB @ $${worker.hourly_cost_usd.toFixed(2)}/hr)`
+  );
+  res.json({
+    worker,
+    workers: gpuCluster,
+    cloud_billing: getCloudBillingSummary(),
+  });
+});
+
+app.post('/api/v1/m4-m7/cloud/terminate', (req: Request, res: Response) => {
+  const workerId = typeof req.body?.worker_id === 'string' ? req.body.worker_id.trim() : '';
+  if (!workerId) {
+    res.status(400).json({ detail: 'worker_id is required' });
+    return;
+  }
+  const result = terminateCloudGpuInstance(workerId);
+  if (result.terminated) {
+    pushLog(`[M7 Cloud Adapter] Terminated/scaled down ${workerId}`);
+  }
+  res.json({
+    result,
+    workers: gpuCluster,
+    cloud_billing: getCloudBillingSummary(),
+  });
+});
+
+app.get('/api/v1/m4-m7/scaffold/:key', (req: Request, res: Response) => {
+  const entry = M4_M7_SCAFFOLDS[String(req.params.key)];
+  if (!entry) {
+    res.status(404).json({ detail: 'GPU farm scaffold file not found' });
+    return;
+  }
+  const fullPath = path.resolve(process.cwd(), entry.relPath);
+  if (!fs.existsSync(fullPath)) {
+    res.status(404).json({ detail: 'Scaffold file missing on disk' });
+    return;
+  }
+  res.json({
+    key: req.params.key,
+    ...entry,
+    content: fs.readFileSync(fullPath, 'utf-8'),
+  });
+});
+
+app.post('/api/v1/tests/m4-m7', (_req: Request, res: Response) => {
+  const results: Array<{ id: string; milestone: string; name: string; passed: boolean; detail: string; ms: number }> = [];
+  const check = (id: string, milestone: string, name: string, fn: () => string) => {
+    const t0 = Date.now();
+    try {
+      results.push({ id, milestone, name, passed: true, detail: fn(), ms: Math.max(1, Date.now() - t0) });
+    } catch (err) {
+      results.push({
+        id,
+        milestone,
+        name,
+        passed: false,
+        detail: err instanceof Error ? err.message : String(err),
+        ms: Math.max(1, Date.now() - t0),
+      });
+    }
+  };
+
+  check('M4-1', 'Milestone 4', 'MinIO-Compatible Disk Object Storage & SHA-256 Artifact Durability', () => {
+    const testKey = 'm4-qa-probe.json';
+    const payload = JSON.stringify({ probe: 'SRF-001-M4', ts: Date.now() });
+    const meta = objectStore.putObject('inputs', testKey, payload, 'application/json');
+    const verify = objectStore.verifyObjectIntegrity('inputs', testKey, meta.sha256);
+    objectStore.deleteObject('inputs', testKey);
+    if (!verify.exists || !verify.verified) {
+      throw new Error('Object storage SHA-256 readback verification failed');
+    }
+    return `Persisted & SHA-256 verified ${verify.size_bytes} B object under ${meta.relative_path}`;
+  });
+
+  check('M4-2', 'Milestone 4', 'Pre-Cached Ground Model Registry (SDXL / FLUX / Wan2.1 / Blender)', () => {
+    const staged = modelRegistry.filter((m) => m.staged_on_ground_nvme);
+    const totalGb = Number(modelRegistry.reduce((s, m) => s + m.disk_footprint_gb, 0).toFixed(1));
+    if (modelRegistry.length < 4 || staged.length < 1) {
+      throw new Error('Model registry incomplete');
+    }
+    return `${staged.length}/${modelRegistry.length} models NVMe-staged (${totalGb} GB manifest footprint)`;
+  });
+
+  check('M5-1', 'Milestone 5', 'ComfyUI API Workflow Graph (Seed + LoRA + ControlNet) & Compression Profile', () => {
+    const tempJob = apiFarm.jobs.create({
+      job_type: 'image_generation',
+      source_node: 'm5-qa',
+      prompt: 'Solar relay station on Spiti ridge at golden hour',
+      width: 512,
+      height: 512,
+      metadata: {
+        model_id: 'flux-schnell-fp8',
+        seed: 424242,
+        lora: 'himalayan_terrain_v1.safetensors',
+        controlnet: 'depth_anything_v2.safetensors',
+      },
+    });
+    const wf = buildComfyUiWorkflowGraph(tempJob, {
+      model_id: 'flux-schnell-fp8',
+      seed: 424242,
+      lora: 'himalayan_terrain_v1.safetensors',
+      controlnet: 'depth_anything_v2.safetensors',
+    });
+    const nodes = wf.nodes as Record<string, unknown>;
+    if (!nodes['8'] || !nodes['9'] || wf.seed !== 424242) {
+      throw new Error('LoRA/ControlNet/Seed nodes missing from ComfyUI workflow graph');
+    }
+    executeJob(tempJob);
+    const cp = tempJob.metadata.compression_profile as { satellite_savings_pct?: number; avif_q55_estimate_bytes?: number } | undefined;
+    if (tempJob.state !== JobState.COMPLETED || !cp || !cp.avif_q55_estimate_bytes) {
+      throw new Error('Image execution or compression profile missing');
+    }
+    apiFarm.jobs.save(tempJob);
+    return `Built 9-node ComfyUI graph (seed 424242 + LoRA + ControlNet); ${cp.satellite_savings_pct}% satellite wire savings`;
+  });
+
+  check('M5-2', 'Milestone 5', 'End-to-End Object Store PNG Disk Persistence & Checksum Match', () => {
+    const imgJob = apiFarm.jobs.create({
+      job_type: 'image_generation',
+      source_node: 'm5-e2e-qa',
+      prompt: 'Offline village medical clinic drone pad blueprint render',
+      width: 320,
+      height: 240,
+      metadata: { model_id: 'sdxl-turbo-1.0' },
+    });
+    executeJob(imgJob);
+    const diskObj = objectStore.verifyObjectIntegrity('outputs', `${imgJob.job_id}.png`, imgJob.result_hash || undefined);
+    // Clear memory cache to confirm getResultArtifact transparently serves from disk
+    resultImageStore.delete(imgJob.job_id);
+    const fromDisk = getResultArtifact(imgJob.job_id);
+    if (!diskObj.verified || !fromDisk || contentHash(fromDisk) !== imgJob.result_hash) {
+      throw new Error('Disk-backed PNG readback failed SHA-256 verification');
+    }
+    apiFarm.jobs.save(imgJob);
+    return `Verified ${fromDisk.length} B PNG from data/object-store/outputs/ (SHA-256 ${imgJob.result_hash?.slice(0, 14)})`;
+  });
+
+  check('M6-1', 'Milestone 6', 'AI Video Pipeline Hard 24 GB VRAM & Engine Constraint Routing', () => {
+    const vidJob = apiFarm.jobs.create({
+      job_type: 'video_generation',
+      source_node: 'm6-video-qa',
+      prompt: 'Monsoon landslide corridor drone flythrough keyframe sequence',
+      width: 320,
+      height: 240,
+      codec: 'av1-crf34',
+      metadata: { model_id: 'wan2.1-i2v-14b' },
+    });
+    executeJob(vidJob);
+    const assigned = gpuCluster.find((w) => w.worker_id === vidJob.metadata.assigned_worker);
+    if (
+      vidJob.state !== JobState.COMPLETED ||
+      !assigned ||
+      assigned.vram_gb < 24 ||
+      !assigned.supported_engines.includes('video_generation')
+    ) {
+      throw new Error('Video job violated 24GB VRAM / video_generation engine constraint');
+    }
+    apiFarm.jobs.save(vidJob);
+    return `Routed to ${assigned.worker_id} (${assigned.vram_gb} GB VRAM, AV1 storyboard ${vidJob.metadata.result_bytes} B)`;
+  });
+
+  check('M6-2', 'Milestone 6', 'Distributed 3D Blender Frame Split & Mid-Render GPU Crash Checkpoint Recovery', () => {
+    const bJob = apiFarm.jobs.create({
+      job_type: 'blender_render',
+      source_node: 'm6-blender-qa',
+      prompt: 'Distributed 24-frame solar microgrid 3D animation crash-recovery verification',
+      width: 320,
+      height: 240,
+    });
+    const report = runDistributedBlenderRender(bJob, {
+      total_frames: 24,
+      simulate_worker_crash: true,
+    });
+    apiFarm.jobs.save(bJob);
+    if (
+      report.frames_lost !== 0 ||
+      !report.crashed_worker_id ||
+      report.frames_preserved_by_checkpoint <= 0 ||
+      report.frames_reassigned_after_crash <= 0 ||
+      !report.zero_wasted_work
+    ) {
+      throw new Error('Distributed Blender crash recovery failed zero-loss invariant');
+    }
+    return `24 frames split across ${report.workers_used.length} GPUs; survived ${report.crashed_worker_id} crash (${report.frames_preserved_by_checkpoint} checkpointed, ${report.frames_reassigned_after_crash} reassigned, 0 lost)`;
+  });
+
+  check('M7-1', 'Milestone 7', 'Dynamic Cloud GPU Provisioning, Spillover Execution & Clean Teardown', () => {
+    const prevStates = gpuCluster.map((w) => ({ id: w.worker_id, status: w.status }));
+    const spotWorker = provisionCloudGpuInstance({
+      worker_id: 'cloud-spot-qa-l40s',
+      provider: 'RunPod Spot (QA)',
+      gpu_model: 'NVIDIA L40S 48GB',
+      vram_gb: 48,
+      hourly_cost_usd: 0.79,
+    });
+    // Mark all Own GPUs busy so scheduler spills over to cheapest Cloud GPU (the newly provisioned $0.79/hr L40S)
+    gpuCluster.filter((w) => w.tier === 'own').forEach((w) => (w.status = 'busy'));
+    const job = apiFarm.jobs.create({
+      job_type: 'image_generation',
+      source_node: 'm7-cloud-qa',
+      prompt: 'Hybrid cloud burst failover verification render',
+      width: 320,
+      height: 240,
+    });
+    executeJob(job);
+    const term = terminateCloudGpuInstance(spotWorker.worker_id);
+    // Restore original worker states
+    for (const prev of prevStates) {
+      const target = gpuCluster.find((w) => w.worker_id === prev.id);
+      if (target) target.status = prev.status;
+    }
+    if (
+      job.state !== JobState.COMPLETED ||
+      job.metadata.assigned_worker !== spotWorker.worker_id ||
+      !term.terminated
+    ) {
+      throw new Error(`Expected spillover to ${spotWorker.worker_id}, got ${String(job.metadata.assigned_worker)}`);
+    }
+    apiFarm.jobs.save(job);
+    return `Provisioned ${spotWorker.worker_id} ($0.79/hr), absorbed Own-GPU spillover ($${job.metadata.estimated_cost_usd}), terminated cleanly`;
+  });
+
+  check('M7-2', 'Milestone 7', 'Strict Cloud Cost-Cap Guardrail & 4/4 GPU Deployment Scaffolds Present', () => {
+    const prevCap = schedulerPolicy.max_cloud_cost_per_job_usd;
+    const prevStates = gpuCluster.map((w) => ({ id: w.worker_id, status: w.status }));
+    gpuCluster.filter((w) => w.tier === 'own').forEach((w) => (w.status = 'offline'));
+    schedulerPolicy.max_cloud_cost_per_job_usd = 0.01; // Intentionally below cheapest cloud video cost (~$0.26)
+    const blockedJob = apiFarm.jobs.create({
+      job_type: 'video_generation',
+      source_node: 'm7-cap-qa',
+      prompt: 'Over-budget cloud video guard test',
+      width: 320,
+      height: 240,
+    });
+    executeJob(blockedJob);
+    // Restore policy & cluster immediately
+    schedulerPolicy.max_cloud_cost_per_job_usd = prevCap;
+    for (const prev of prevStates) {
+      const target = gpuCluster.find((w) => w.worker_id === prev.id);
+      if (target) target.status = prev.status;
+    }
+    const missingScaffolds = Object.values(M4_M7_SCAFFOLDS).filter(
+      (s) => !fs.existsSync(path.resolve(process.cwd(), s.relPath))
+    );
+    if (blockedJob.state !== JobState.FAILED || !blockedJob.error?.includes('exceed max budget') || missingScaffolds.length > 0) {
+      throw new Error(`Budget guardrail state=${blockedJob.state}, missing scaffolds=${missingScaffolds.length}`);
+    }
+    return `Blocked over-budget cloud dispatch ($0.01 cap enforced) + 4/4 GPU Docker/ComfyUI/Blender/Cloud scaffolds verified`;
+  });
 
   const passed = results.filter((r) => r.passed).length;
   res.json({

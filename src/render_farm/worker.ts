@@ -7,8 +7,29 @@
 import zlib from 'node:zlib';
 import { contentHash } from '../security/identity.js';
 import { Job, JobState, WorkloadType } from '../backend/job.js';
+import {
+  objectStore,
+  getDefaultModelForWorkload,
+  getModelById,
+} from './objectStore.js';
+import {
+  buildComfyUiWorkflowGraph,
+  buildCompressionProfile,
+  recordCloudBillingEntry,
+} from './pipelines.js';
 
 export const resultImageStore = new Map<string, Buffer>();
+
+export function getResultArtifact(jobId: string): Buffer | null {
+  const cached = resultImageStore.get(jobId);
+  if (cached) return cached;
+  const fromDisk = objectStore.getObject('outputs', `${jobId}.png`);
+  if (fromDisk) {
+    resultImageStore.set(jobId, fromDisk.buffer);
+    return fromDisk.buffer;
+  }
+  return null;
+}
 
 export type WorkerTier = 'own' | 'cloud';
 export type WorkerState = 'idle' | 'busy' | 'offline';
@@ -757,6 +778,14 @@ function buildWorkflowManifest(
 }
 
 export function executeJob(job: Job): Job {
+  const requestedModelId =
+    typeof job.metadata.model_id === 'string' && job.metadata.model_id.trim().length > 0
+      ? job.metadata.model_id.trim()
+      : undefined;
+  const resolvedModel =
+    (requestedModelId ? getModelById(requestedModelId) : undefined) ||
+    getDefaultModelForWorkload(job.job_type);
+
   const decision = selectWorkerForJob(job);
   if (!decision.worker) {
     job.transition(JobState.FAILED, 9);
@@ -771,6 +800,36 @@ export function executeJob(job: Job): Job {
   worker.temp_c = 68;
 
   try {
+    const comfyWorkflow =
+      job.job_type === 'image_generation'
+        ? buildComfyUiWorkflowGraph(job, {
+            model_id: resolvedModel.model_id,
+            seed: typeof job.metadata.seed === 'number' ? job.metadata.seed : undefined,
+            steps: typeof job.metadata.steps === 'number' ? job.metadata.steps : undefined,
+            cfg: typeof job.metadata.cfg === 'number' ? job.metadata.cfg : undefined,
+            lora: typeof job.metadata.lora === 'string' ? job.metadata.lora : null,
+            controlnet: typeof job.metadata.controlnet === 'string' ? job.metadata.controlnet : null,
+          })
+        : null;
+
+    const workflowManifest = buildWorkflowManifest(job, worker, decision);
+    const inputObjMeta = objectStore.putObject(
+      'inputs',
+      `${job.job_id}-workflow.json`,
+      JSON.stringify(
+        {
+          job_id: job.job_id,
+          model_id: resolvedModel.model_id,
+          model_staged_on_nvme: resolvedModel.staged_on_ground_nvme,
+          workflow_manifest: workflowManifest,
+          comfyui_graph: comfyWorkflow,
+        },
+        null,
+        2
+      ),
+      'application/json'
+    );
+
     const { pngBytes, rawRgbBytes, sha256 } = generateWorkloadRender(
       job.prompt,
       job.width,
@@ -783,12 +842,25 @@ export function executeJob(job: Job): Job {
     job.transition(JobState.COMPRESSING, 11);
     const compressedBytes = zlib.deflateSync(pngBytes, { level: 9 }).length;
     const ratio = rawRgbBytes > 0 ? Number((rawRgbBytes / Math.max(1, pngBytes.length)).toFixed(2)) : 1;
+    const compressionProfile = buildCompressionProfile(
+      rawRgbBytes,
+      pngBytes.length,
+      compressedBytes,
+      job.codec || 'zstd-png'
+    );
 
+    // Milestone 4: Persist durable output PNG to MinIO-compatible local object storage
+    const outputObjMeta = objectStore.putObject('outputs', `${job.job_id}.png`, pngBytes, 'image/png');
     resultImageStore.set(job.job_id, pngBytes);
     job.result_path = `/api/v1/jobs/${job.job_id}/result`;
     job.result_hash = sha256;
     job.metadata = {
       ...job.metadata,
+      model_id: resolvedModel.model_id,
+      model_staged_on_nvme: resolvedModel.staged_on_ground_nvme,
+      input_object_key: `inputs/${inputObjMeta.key}`,
+      object_store_key: `outputs/${outputObjMeta.key}`,
+      object_store_sha256: outputObjMeta.sha256,
       render_engine:
         job.job_type === 'video_generation'
           ? 'ffmpeg-av1-storyboard'
@@ -804,13 +876,26 @@ export function executeJob(job: Job): Job {
       result_bytes: pngBytes.length,
       deflate_wire_bytes: compressedBytes,
       compression_ratio: ratio,
-      workflow_manifest: buildWorkflowManifest(job, worker, decision),
+      compression_profile: compressionProfile,
+      workflow_manifest: workflowManifest,
+      ...(comfyWorkflow ? { comfyui_workflow: comfyWorkflow } : {}),
     };
 
     worker.jobs_completed += 1;
     worker.total_cost_usd = Number((worker.total_cost_usd + decision.estimated_cost_usd).toFixed(4));
     worker.utilization_pct = 12 + (worker.jobs_completed % 9);
     worker.temp_c = 41 + (worker.jobs_completed % 7);
+
+    if (worker.tier === 'cloud' && decision.estimated_cost_usd > 0) {
+      recordCloudBillingEntry({
+        worker_id: worker.worker_id,
+        provider: worker.provider,
+        job_id: job.job_id,
+        event: 'job_spillover',
+        cost_usd: decision.estimated_cost_usd,
+        note: `${job.job_type} (${job.width}x${job.height}) via ${resolvedModel.model_id}`,
+      });
+    }
 
     job.transition(JobState.COMPLETED, 11);
   } catch (err) {

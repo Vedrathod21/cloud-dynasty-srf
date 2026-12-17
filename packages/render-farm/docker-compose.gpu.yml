@@ -1,0 +1,96 @@
+# SRF-001 · Ground GPU Render Farm Stack (Milestones 4–7)
+# Deploy on Linux host with NVIDIA Container Toolkit (`nvidia-ctk`) + Docker Compose v2
+# Usage: docker compose -f packages/render-farm/docker-compose.gpu.yml up -d
+
+services:
+  srf-object-store:
+    image: minio/minio:RELEASE.2025-02-18T16-25-55Z
+    container_name: srf-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${SRF_MINIO_USER:-srfadmin}
+      MINIO_ROOT_PASSWORD: ${SRF_MINIO_PASSWORD:?Set SRF_MINIO_PASSWORD in .env}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - srf_object_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  comfyui-gpu-worker:
+    image: yanwk/comfyui-boot:cu124-slim
+    container_name: srf-comfyui-worker-01
+    environment:
+      SRF_CONTROL_PLANE_URL: ${SRF_CONTROL_PLANE_URL:-http://host.docker.internal:3000}
+      SRF_WORKER_ID: own-gpu-rtx4090-01
+      SRF_OBJECT_STORE_URL: http://srf-object-store:9000
+      COMFYUI_ARGS: "--listen 0.0.0.0 --port 8188 --highvram"
+    ports:
+      - "8188:8188"
+    volumes:
+      - ./comfyui-worker-agent.py:/opt/srf/comfyui-worker-agent.py:ro
+      - srf_model_cache:/root/ComfyUI/models
+      - srf_render_outputs:/root/ComfyUI/output
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      srf-object-store:
+        condition: service_healthy
+    restart: unless-stopped
+
+  blender-cycles-worker:
+    image: linuxserver/blender:4.3.2
+    container_name: srf-blender-worker-01
+    entrypoint: ["python3", "/opt/srf/blender-frame-worker.py"]
+    environment:
+      SRF_CONTROL_PLANE_URL: ${SRF_CONTROL_PLANE_URL:-http://host.docker.internal:3000}
+      SRF_WORKER_ID: own-blender-rtx4090-01
+      SRF_CHECKPOINT_DIR: /data/checkpoints
+      CYCLES_DEVICE: OPTIX
+    volumes:
+      - ./blender-frame-worker.py:/opt/srf/blender-frame-worker.py:ro
+      - srf_checkpoints:/data/checkpoints
+      - srf_render_outputs:/data/outputs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      srf-object-store:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dcgm-gpu-exporter:
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:3.3.8-3.6.0-ubuntu22.04
+    container_name: srf-dcgm-exporter
+    cap_add:
+      - SYS_ADMIN
+    ports:
+      - "9400:9400"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  srf_object_data:
+  srf_model_cache:
+  srf_checkpoints:
+  srf_render_outputs:

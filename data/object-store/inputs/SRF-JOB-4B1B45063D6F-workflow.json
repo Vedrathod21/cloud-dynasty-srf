@@ -1,0 +1,114 @@
+{
+  "job_id": "SRF-JOB-4B1B45063D6F",
+  "model_id": "sdxl-turbo-1.0",
+  "model_staged_on_nvme": true,
+  "workflow_manifest": {
+    "pipeline": "ComfyUI txt2img_workflow.json (SDXL / TensorRT)",
+    "worker": "own-gpu-01",
+    "tier": "own",
+    "gpu": "NVIDIA RTX 4090 24GB",
+    "scheduler_decision": "Own GPU available → assigned own-gpu-01 (NVIDIA RTX 4090 24GB, $0.00 cloud cost)",
+    "estimated_cost_usd": 0,
+    "steps": 24,
+    "cfg": 7.5,
+    "sampler": "euler",
+    "resolution": "640x480",
+    "prompt": "SQLite WAL reboot survival test"
+  },
+  "comfyui_graph": {
+    "schema": "comfyui-api-workflow-v1",
+    "model_id": "sdxl-turbo-1.0",
+    "model_staged_on_nvme": true,
+    "seed": 2791311270,
+    "steps": 8,
+    "cfg": 2,
+    "lora": null,
+    "controlnet": null,
+    "nodes": {
+      "1": {
+        "class_type": "CheckpointLoaderSimple",
+        "inputs": {
+          "ckpt_name": "sdxl-turbo-1.0.safetensors"
+        }
+      },
+      "2": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "text": "SQLite WAL reboot survival test",
+          "clip": [
+            "1",
+            1
+          ]
+        }
+      },
+      "3": {
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "text": "blurry, lowres, watermark, deformed artifacts",
+          "clip": [
+            "1",
+            1
+          ]
+        }
+      },
+      "4": {
+        "class_type": "EmptyLatentImage",
+        "inputs": {
+          "width": 640,
+          "height": 480,
+          "batch_size": 1
+        }
+      },
+      "5": {
+        "class_type": "KSampler",
+        "inputs": {
+          "seed": 2791311270,
+          "steps": 8,
+          "cfg": 2,
+          "sampler_name": "euler_ancestral",
+          "scheduler": "normal",
+          "denoise": 1,
+          "model": [
+            "1",
+            0
+          ],
+          "positive": [
+            "2",
+            0
+          ],
+          "negative": [
+            "3",
+            0
+          ],
+          "latent_image": [
+            "4",
+            0
+          ]
+        }
+      },
+      "6": {
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": [
+            "5",
+            0
+          ],
+          "vae": [
+            "1",
+            2
+          ]
+        }
+      },
+      "7": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "filename_prefix": "srf_SRF-JOB-4B1B45063D6F",
+          "images": [
+            "6",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

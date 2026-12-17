@@ -948,9 +948,83 @@
       </div>
     </section>
 
-    <!-- VIEW 6: MASTER ENGINEERING BLUEPRINT -->
+    <!-- VIEW 6: MASTER ENGINEERING BLUEPRINT & MILESTONE 10 SPACE NETWORK -->
     <section id="view-architecture" class="view-section">
       <div class="stack-md">
+        <!-- MILESTONE 10: MULTI-REGION & FUTURE SPACE-TO-SPACE NETWORK LAB -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">00. Milestone 10 · Global Multi-Region Federation &amp; Space-to-Space CGR Lab</h2>
+              <div class="meta-line" id="m10-meta">Loading Contact-Graph Router (CGR), 10 Gbps OISL crosslinks &amp; 4-region ground federation...</div>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-primary btn-sm" id="btn-run-m10-qa">Run M10 Suite (6 Tests)</button>
+              <button class="btn btn-secondary btn-sm" id="btn-m10-reset-stations">Reset All Regions</button>
+            </div>
+          </div>
+
+          <div class="field-row-3" style="align-items:end;margin-bottom:14px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="m10-origin">Origin Edge Region</label>
+              <select id="m10-origin">
+                <option value="remote-spiti-in" selected>Spiti Valley, India (4,270 m)</option>
+                <option value="remote-patagonia-cl">Patagonia Field Camp, Chile</option>
+                <option value="remote-arctic-no">Arctic Research Outpost, Norway</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="m10-objective">Autonomous Placement Objective</label>
+              <select id="m10-objective">
+                <option value="balanced" selected>Balanced (Cost · Latency · Carbon)</option>
+                <option value="lowest_cost">Lowest Cost (Own Ground First)</option>
+                <option value="lowest_latency">Lowest Latency (Emergency SLA)</option>
+                <option value="lowest_carbon">Lowest Carbon (78°N Hydro GPU)</option>
+              </select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <button class="btn btn-primary" id="btn-m10-route" style="width:100%;">Compute Autonomous CGR Route</button>
+            </div>
+          </div>
+
+          <div class="topology-stage" id="m10-constellation-svg" style="margin-bottom:12px;"></div>
+          <div class="meta-line mono" id="m10-route-readout" style="margin-bottom:16px;"></div>
+
+          <div class="table-wrap" style="margin-bottom:16px;">
+            <table>
+              <thead>
+                <tr><th>ID</th><th>Milestone</th><th>Verification Check</th><th>Status</th><th>Runtime</th><th>Evidence</th></tr>
+              </thead>
+              <tbody id="m10-qa-body">
+                <tr><td colspan="6" style="color:var(--text-muted);">Click "Run M10 Suite (6 Tests)" to verify 4-region ground station federation, direct CGR orbital routing, 10 Gbps OISL space-to-space regional failover, cost vs. carbon autonomous placement, and all 16/16 M1–M10 repository scaffolds.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="two-col">
+            <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:10px;">
+                <strong style="font-size:0.88rem;">Multi-Region Ground Stations (Click to Simulate Outage)</strong>
+                <span class="meta-line mono" id="m10-stations-meta">4/4 online</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Station</th><th>VRAM / Carbon</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody id="m10-stations-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div style="background:var(--bg-input);border:1px solid var(--border-hairline);border-radius:5px;padding:14px;">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+                <strong style="font-size:0.88rem;">M10 · Space-Network &amp; CGR Research Scaffolds</strong>
+                <div class="segmented" id="m10-scaffold-tabs" style="overflow-x:auto;max-width:100%;"></div>
+              </div>
+              <pre class="log-box" id="m10-scaffold-code" style="max-height:190px;">Select a CGR router, federation manifest, or placement policy file above.</pre>
+            </div>
+          </div>
+        </div>
+
         <div class="panel">
           <div class="panel-header">
             <h2 class="panel-title">01. Eight-Layer Master System Architecture</h2>

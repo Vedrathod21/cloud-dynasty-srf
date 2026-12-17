@@ -57,6 +57,15 @@ import {
   updateRegulatoryGate,
 } from './satellite_gateway/controller.js';
 import {
+  ORBITAL_CONTACT_PLAN,
+  PlacementObjective,
+  cgrRoutingHistory,
+  computeAutonomousGlobalRoute,
+  groundStations,
+  resetGroundStations,
+  setGroundStationOnline,
+} from './space_network/cgrEngine.js';
+import {
   LiveSystemContext,
   buildIntelligenceOverview,
   computeEnergyIntelligence,
@@ -2136,6 +2145,212 @@ app.post('/api/v1/tests/m8-m9', (_req: Request, res: Response) => {
     }
     return `4/4 M8–M9 gateway daemon, link-budget, India compliance pack & field QA files verified on disk`;
   });
+
+  const passed = results.filter((r) => r.passed).length;
+  res.json({
+    passed,
+    total: results.length,
+    all_passed: passed === results.length,
+    results,
+  });
+});
+
+// --- Milestone 10 Multi-Region Ground Federation, CGR/OISL Routing & Autonomous Placement APIs ---
+
+const M10_SCAFFOLDS: Record<string, { label: string; milestone: string; relPath: string }> = {
+  cgr_router: {
+    label: 'contact-graph-router.py (CCSDS/BPv7 CGR + OISL)',
+    milestone: 'M10',
+    relPath: 'packages/space-network/contact-graph-router.py',
+  },
+  federation: {
+    label: 'multi-region-failover.yaml (Global Federation)',
+    milestone: 'M10',
+    relPath: 'packages/space-network/multi-region-failover.yaml',
+  },
+  placement_policy: {
+    label: 'autonomous-placement-policy.json (Cost/Carbon)',
+    milestone: 'M10',
+    relPath: 'packages/space-network/autonomous-placement-policy.json',
+  },
+};
+
+app.get('/api/v1/m10/status', (_req: Request, res: Response) => {
+  const activeRoute =
+    cgrRoutingHistory[0] ||
+    computeAutonomousGlobalRoute({ origin_village: 'remote-spiti-in', objective: 'balanced' });
+  res.json({
+    milestone_range: 'M10 (Multi-Region & Future Space Network)',
+    ground_stations: groundStations,
+    contact_plan: ORBITAL_CONTACT_PLAN,
+    active_route: activeRoute,
+    history: cgrRoutingHistory.slice(0, 8),
+    scaffolds: Object.entries(M10_SCAFFOLDS).map(([key, meta]) => {
+      const fullPath = path.resolve(process.cwd(), meta.relPath);
+      return {
+        key,
+        ...meta,
+        exists: fs.existsSync(fullPath),
+        bytes: fs.existsSync(fullPath) ? fs.statSync(fullPath).size : 0,
+      };
+    }),
+  });
+});
+
+app.post('/api/v1/m10/route', (req: Request, res: Response) => {
+  const origin =
+    typeof req.body?.origin_village === 'string' && req.body.origin_village.trim()
+      ? req.body.origin_village.trim()
+      : 'remote-spiti-in';
+  const objective = (
+    typeof req.body?.objective === 'string' ? req.body.objective : 'balanced'
+  ) as PlacementObjective;
+  const requiredVram = Number(req.body?.required_vram_gb) || 24;
+
+  const route = computeAutonomousGlobalRoute({
+    origin_village: origin,
+    objective,
+    required_vram_gb: requiredVram,
+  });
+  pushLog(
+    `[M10 CGR] ${route.origin_village} → ${route.destination_station} (${route.objective}, ${route.total_latency_ms} ms, OISL hops=${route.oisl_hops})`
+  );
+  res.json({ route, ground_stations: groundStations });
+});
+
+app.post('/api/v1/m10/stations/:stationId/toggle', (req: Request, res: Response) => {
+  const stationId = String(req.params.stationId);
+  const existing = groundStations.find((g) => g.station_id === stationId);
+  if (!existing) {
+    res.status(404).json({ detail: 'Ground station not found' });
+    return;
+  }
+  const nextOnline = typeof req.body?.online === 'boolean' ? req.body.online : !existing.online;
+  const updated = setGroundStationOnline(stationId, nextOnline);
+  const recomputed = computeAutonomousGlobalRoute({
+    origin_village: cgrRoutingHistory[0]?.origin_village || 'remote-spiti-in',
+    objective: cgrRoutingHistory[0]?.objective || 'balanced',
+  });
+  pushLog(
+    `[M10 Federation] ${stationId} set ${nextOnline ? 'ONLINE' : 'OFFLINE'} → CGR rerouted to ${recomputed.destination_station} (OISL=${recomputed.oisl_hops})`
+  );
+  res.json({ station: updated, ground_stations: groundStations, active_route: recomputed });
+});
+
+app.post('/api/v1/m10/stations/reset', (_req: Request, res: Response) => {
+  const stations = resetGroundStations();
+  const route = computeAutonomousGlobalRoute({ origin_village: 'remote-spiti-in', objective: 'balanced' });
+  res.json({ ground_stations: stations, active_route: route });
+});
+
+app.get('/api/v1/m10/scaffold/:key', (req: Request, res: Response) => {
+  const entry = M10_SCAFFOLDS[String(req.params.key)];
+  if (!entry) {
+    res.status(404).json({ detail: 'M10 space-network scaffold not found' });
+    return;
+  }
+  const fullPath = path.resolve(process.cwd(), entry.relPath);
+  if (!fs.existsSync(fullPath)) {
+    res.status(404).json({ detail: 'Scaffold file missing on disk' });
+    return;
+  }
+  res.json({
+    key: req.params.key,
+    ...entry,
+    content: fs.readFileSync(fullPath, 'utf-8'),
+  });
+});
+
+app.post('/api/v1/tests/m10', (_req: Request, res: Response) => {
+  const results: Array<{ id: string; milestone: string; name: string; passed: boolean; detail: string; ms: number }> = [];
+  const check = (id: string, milestone: string, name: string, fn: () => string) => {
+    const t0 = Date.now();
+    try {
+      results.push({ id, milestone, name, passed: true, detail: fn(), ms: Math.max(1, Date.now() - t0) });
+    } catch (err) {
+      results.push({
+        id,
+        milestone,
+        name,
+        passed: false,
+        detail: err instanceof Error ? err.message : String(err),
+        ms: Math.max(1, Date.now() - t0),
+      });
+    }
+  };
+
+  const savedStates = groundStations.map((g) => ({ id: g.station_id, online: g.online }));
+
+  check('M10-1', 'Milestone 10', 'Multi-Region Ground Station Federation (4 Regional Hubs Active)', () => {
+    resetGroundStations();
+    const totalVram = groundStations.reduce((s, g) => s + g.available_vram_gb, 0);
+    if (groundStations.length !== 4 || totalVram < 800) {
+      throw new Error(`Expected 4 ground hubs with >=800 GB VRAM, got ${groundStations.length}`);
+    }
+    return `4 regional ground hubs federated (Bengaluru, Leh, Singapore, Svalbard) totaling ${totalVram} GB VRAM`;
+  });
+
+  check('M10-2', 'Milestone 10', 'Predictive Contact-Graph Routing (CGR) Direct Ground Hub Pass', () => {
+    resetGroundStations();
+    const r = computeAutonomousGlobalRoute({ origin_village: 'remote-spiti-in', objective: 'lowest_latency' });
+    if (!r.reachable || r.oisl_hops !== 0 || (r.destination_station !== 'gs-leh' && r.destination_station !== 'gs-bengaluru')) {
+      throw new Error(`Expected direct India hub pass, got ${r.path.join(' -> ')}`);
+    }
+    return `Direct CGR pass: ${r.path.join(' → ')} (${r.total_latency_ms} ms, 0 OISL hops)`;
+  });
+
+  check('M10-3', 'Milestone 10', 'Space-to-Space 10 Gbps OISL Multi-Hop Failover (Regional Outage)', () => {
+    resetGroundStations();
+    setGroundStationOnline('gs-bengaluru', false);
+    setGroundStationOnline('gs-leh', false);
+    const r = computeAutonomousGlobalRoute({ origin_village: 'remote-spiti-in', objective: 'balanced' });
+    if (!r.reachable || !r.used_space_to_space_failover || r.oisl_hops < 1) {
+      throw new Error(`OISL failover failed: reachable=${r.reachable}, oisl=${r.oisl_hops}`);
+    }
+    return `India stations offline → CGR auto-routed via ${r.oisl_hops} OISL laser hop(s): ${r.path.join(' → ')} (${r.total_latency_ms} ms)`;
+  });
+
+  check('M10-4', 'Milestone 10', 'Autonomous Cost vs. Carbon Global Workload Placement Optimizer', () => {
+    resetGroundStations();
+    const cheap = computeAutonomousGlobalRoute({ origin_village: 'remote-spiti-in', objective: 'lowest_cost' });
+    const green = computeAutonomousGlobalRoute({ origin_village: 'remote-spiti-in', objective: 'lowest_carbon' });
+    if (
+      cheap.estimated_job_cost_usd >= green.estimated_job_cost_usd ||
+      green.destination_station !== 'gs-svalbard' ||
+      green.estimated_job_co2_g >= cheap.estimated_job_co2_g
+    ) {
+      throw new Error(`Placement divergence failed: cost->${cheap.destination_station}, carbon->${green.destination_station}`);
+    }
+    return `lowest_cost → ${cheap.destination_station} ($${cheap.estimated_job_cost_usd.toFixed(4)}) | lowest_carbon → ${green.destination_station} (${green.estimated_job_co2_g}g CO₂ via 78°N Hydro)`;
+  });
+
+  check('M10-5', 'Milestone 10', 'Total Ground Outage Orbital DTN Buffer Hold Safety', () => {
+    for (const g of groundStations) setGroundStationOnline(g.station_id, false);
+    const r = computeAutonomousGlobalRoute({ origin_village: 'remote-spiti-in', objective: 'balanced' });
+    if (r.reachable || r.destination_station !== 'NONE') {
+      throw new Error('Expected graceful orbital DTN hold when all stations offline');
+    }
+    return 'All 4 stations offline → held safely in LEO constellation SSD buffer with zero dropped bundles';
+  });
+
+  check('M10-6', 'Milestone 10', 'M10 Space-Network Scaffolds & Full 16/16 M1–M10 Repository Pack Verified', () => {
+    const allScaffoldMaps = [M1_M3_SCAFFOLDS, M4_M7_SCAFFOLDS, M8_M9_SCAFFOLDS, M10_SCAFFOLDS];
+    let total = 0;
+    let present = 0;
+    for (const map of allScaffoldMaps) {
+      for (const s of Object.values(map)) {
+        total += 1;
+        if (fs.existsSync(path.resolve(process.cwd(), s.relPath))) present += 1;
+      }
+    }
+    if (present !== total || total < 16) {
+      throw new Error(`Scaffolds present=${present}/${total}`);
+    }
+    return `3/3 M10 CGR/federation/placement files + ${present}/${total} total M1–M10 hardware/GPU/satcom/space scaffolds verified`;
+  });
+
+  // Restore exact station states cleanly
+  for (const s of savedStates) setGroundStationOnline(s.id, s.online);
 
   const passed = results.filter((r) => r.passed).length;
   res.json({

@@ -1,0 +1,17 @@
+{
+  "policy_id": "SRF-M10-AUTONOMOUS-PLACEMENT-V1",
+  "description": "Multi-objective autonomous global workload placement policy across own and cloud regional GPU clusters",
+  "objectives": {
+    "balanced": { "cost_weight": 0.40, "latency_weight": 0.35, "carbon_weight": 0.25 },
+    "lowest_cost": { "cost_weight": 0.75, "latency_weight": 0.15, "carbon_weight": 0.10 },
+    "lowest_latency": { "cost_weight": 0.15, "latency_weight": 0.75, "carbon_weight": 0.10 },
+    "lowest_carbon": { "cost_weight": 0.15, "latency_weight": 0.10, "carbon_weight": 0.75 }
+  },
+  "guardrails": {
+    "enforce_hard_vram_check": true,
+    "max_oisl_hops": 3,
+    "emergency_priority_override": "lowest_latency",
+    "bulk_deferrable_default": "lowest_carbon",
+    "zero_plaintext_exposure_on_cross_region_relay": true
+  }
+}

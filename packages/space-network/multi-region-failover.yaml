@@ -1,0 +1,40 @@
+# SRF-001 Milestone 10 · Multi-Region Ground Station Federation & Custody Failover Policy
+apiVersion: srf.clouddynasty.org/v1alpha1
+kind: GlobalSpaceFederation
+metadata:
+  name: srf-001-global-mesh
+  standard: IETF-RFC-9171-BPv7-CGR
+spec:
+  constellation:
+    shell: LEO-Walker-Delta-550km
+    optical_isl_gbps: 10
+    orbit_custody_buffer_gb: 2048
+  ground_stations:
+    - id: gs-bengaluru
+      region: india-south
+      tier: own_hybrid
+      vram_gb: 208
+      carbon_gco2_kwh: 610
+      failover_priority: 1
+    - id: gs-leh
+      region: india-north-ladakh
+      tier: own_hybrid
+      vram_gb: 48
+      carbon_gco2_kwh: 280
+      failover_priority: 2
+    - id: gs-singapore
+      region: apac-equatorial
+      tier: cloud_burst
+      vram_gb: 320
+      carbon_gco2_kwh: 405
+      failover_priority: 3
+    - id: gs-svalbard
+      region: arctic-polar-78n
+      tier: cloud_burst
+      vram_gb: 256
+      carbon_gco2_kwh: 18
+      failover_priority: 4
+  failover_policy:
+    detect_station_outage_sec: 15
+    enable_oisl_reroute: true
+    preserve_bpsec_e2ee_across_regions: true

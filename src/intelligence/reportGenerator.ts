@@ -29,9 +29,11 @@ import {
 const DELIVERABLES_DIR = path.resolve(process.cwd(), 'public', 'deliverables');
 
 function ensureDeliverablesDir() {
-  if (!fs.existsSync(DELIVERABLES_DIR)) {
-    fs.mkdirSync(DELIVERABLES_DIR, { recursive: true });
-  }
+  try {
+    if (!fs.existsSync(DELIVERABLES_DIR)) {
+      fs.mkdirSync(DELIVERABLES_DIR, { recursive: true });
+    }
+  } catch {}
 }
 
 function makeDocxHeading(text: string, level: (typeof HeadingLevel)[keyof typeof HeadingLevel] = HeadingLevel.HEADING_1) {
@@ -307,8 +309,10 @@ export async function generateDocxReport(ctx: LiveSystemContext): Promise<Buffer
   });
 
   const buffer = await Packer.toBuffer(doc);
-  ensureDeliverablesDir();
-  fs.writeFileSync(path.join(DELIVERABLES_DIR, 'SRF-001-Master-Engineering-Report.docx'), buffer);
+  try {
+    ensureDeliverablesDir();
+    fs.writeFileSync(path.join(DELIVERABLES_DIR, 'SRF-001-Master-Engineering-Report.docx'), buffer);
+  } catch {}
   return buffer;
 }
 
@@ -333,8 +337,10 @@ export async function generatePdfReport(ctx: LiveSystemContext): Promise<Buffer>
     doc.on('error', reject);
     doc.on('end', () => {
       const pdfBuf = Buffer.concat(chunks);
-      ensureDeliverablesDir();
-      fs.writeFileSync(path.join(DELIVERABLES_DIR, 'SRF-001-Master-Engineering-Report.pdf'), pdfBuf);
+      try {
+        ensureDeliverablesDir();
+        fs.writeFileSync(path.join(DELIVERABLES_DIR, 'SRF-001-Master-Engineering-Report.pdf'), pdfBuf);
+      } catch {}
       resolve(pdfBuf);
     });
 

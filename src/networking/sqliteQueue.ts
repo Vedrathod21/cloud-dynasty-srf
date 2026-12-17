@@ -27,16 +27,32 @@ export class SqliteDtnStore {
   readonly storageQuotaMb: number;
   private readonly db: DatabaseSync;
 
-  constructor(dbPath = path.resolve(process.cwd(), 'data', 'srf-dtn.sqlite'), storageQuotaMb = 512) {
-    this.dbPath = dbPath;
-    this.storageQuotaMb = storageQuotaMb;
-    const dir = path.dirname(dbPath);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+  constructor(dbPath?: string, storageQuotaMb = 512) {
+    const defaultPath = process.env.VERCEL
+      ? path.resolve('/tmp', 'srf-dtn.sqlite')
+      : path.resolve(process.cwd(), 'data', 'srf-dtn.sqlite');
+    let target = dbPath || defaultPath;
+    try {
+      const dir = path.dirname(target);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+    } catch {
+      target = path.resolve('/tmp', path.basename(target));
+      const dir = path.dirname(target);
+      if (!fs.existsSync(dir)) {
+        try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+      }
     }
-    this.db = new DatabaseSync(dbPath);
+    this.dbPath = target;
+    this.storageQuotaMb = storageQuotaMb;
+    this.db = new DatabaseSync(target);
+    try {
+      this.db.exec(`PRAGMA journal_mode = WAL;`);
+    } catch {
+      this.db.exec(`PRAGMA journal_mode = DELETE;`);
+    }
     this.db.exec(`
-      PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
       PRAGMA foreign_keys = ON;
 

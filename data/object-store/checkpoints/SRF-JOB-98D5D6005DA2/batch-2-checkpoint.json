@@ -1,0 +1,16 @@
+{
+  "job_id": "SRF-JOB-98D5D6005DA2",
+  "batch_id": "BATCH-02",
+  "worker_id": "own-gpu-02",
+  "completed_frames": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+  ],
+  "timestamp": "2026-12-17T08:01:41.205Z"
+}

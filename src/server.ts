@@ -2654,15 +2654,26 @@ app.post('/api/v1/tests/special-10', (_req: Request, res: Response) => {
 
 // Static web console
 const publicDir = path.resolve(process.cwd(), 'public');
-app.use(express.static(publicDir));
-
-app.get('*', (_req: Request, res: Response) => {
-  res.sendFile(path.join(publicDir, 'index.html'));
-});
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir));
+  app.get('*', (_req: Request, res: Response) => {
+    const indexPath = path.join(publicDir, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      res.sendFile(indexPath);
+    } else {
+      res.status(404).send('Not Found');
+    }
+  });
+}
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = '0.0.0.0';
 
-app.listen(PORT, HOST, () => {
-  console.log(`SRF-001 · Sneakernet Render Farm server running on http://${HOST}:${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, HOST, () => {
+    console.log(`SRF-001 · Sneakernet Render Farm server running on http://${HOST}:${PORT}`);
+  });
+}
+
+export { app };
+export default app;

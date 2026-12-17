@@ -3,6 +3,9 @@
   "version": "0.1.0",
   "description": "SRF-001 · Sneakernet Render Farm — Cloud Dynasty Research Prototype",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "tsx src/server.ts",
     "build": "tsc",

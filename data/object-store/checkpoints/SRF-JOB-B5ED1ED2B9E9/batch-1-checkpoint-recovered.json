@@ -1,0 +1,14 @@
+{
+  "job_id": "SRF-JOB-B5ED1ED2B9E9",
+  "batch_id": "BATCH-01-RECOVERY",
+  "crashed_worker_id": "own-gpu-01",
+  "recovered_by_worker_id": "own-gpu-02",
+  "resumed_from_frame": 5,
+  "completed_frames": [
+    5,
+    6,
+    7,
+    8
+  ],
+  "timestamp": "2026-12-17T08:05:13.713Z"
+}

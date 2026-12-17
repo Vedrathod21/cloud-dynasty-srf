@@ -42,7 +42,9 @@ export interface ModelArtifact {
   };
 }
 
-const DATA_ROOT = path.resolve(process.cwd(), 'data', 'object-store');
+const DATA_ROOT = process.env.VERCEL
+  ? path.resolve('/tmp', 'object-store')
+  : path.resolve(process.cwd(), 'data', 'object-store');
 const BUCKETS: BucketName[] = ['inputs', 'checkpoints', 'outputs'];
 
 function sanitizeKey(rawKey: string): string {
@@ -63,16 +65,27 @@ class LocalObjectStore {
   private readonly metaIndex = new Map<string, StoredObjectMeta>();
 
   constructor(rootDir: string = DATA_ROOT) {
-    this.rootDir = rootDir;
+    let resolved = rootDir;
+    try {
+      fs.mkdirSync(resolved, { recursive: true });
+    } catch {
+      resolved = path.resolve('/tmp', 'object-store');
+      try {
+        fs.mkdirSync(resolved, { recursive: true });
+      } catch {}
+    }
+    this.rootDir = resolved;
     this.ensureBuckets();
     this.hydrateIndex();
   }
 
   private ensureBuckets(): void {
-    fs.mkdirSync(this.rootDir, { recursive: true });
-    for (const bucket of BUCKETS) {
-      fs.mkdirSync(path.join(this.rootDir, bucket), { recursive: true });
-    }
+    try {
+      fs.mkdirSync(this.rootDir, { recursive: true });
+      for (const bucket of BUCKETS) {
+        fs.mkdirSync(path.join(this.rootDir, bucket), { recursive: true });
+      }
+    } catch {}
   }
 
   private hydrateIndex(): void {
@@ -138,9 +151,11 @@ class LocalObjectStore {
     contentType = 'application/octet-stream'
   ): StoredObjectMeta {
     const { key, fullPath } = this.resolveSafePath(bucket, rawKey);
-    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     const buf = Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf-8');
-    fs.writeFileSync(fullPath, buf);
+    try {
+      fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+      fs.writeFileSync(fullPath, buf);
+    } catch {}
     const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
     const meta: StoredObjectMeta = {
       bucket,

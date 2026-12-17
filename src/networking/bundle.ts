@@ -379,14 +379,16 @@ export class PersistentQueue {
 
   private persistAllJson(): void {
     if (!this.storageFile) return;
-    const dir = path.dirname(this.storageFile);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    const payload = JSON.stringify(Array.from(this.store.values()), null, 0);
-    const tmp = `${this.storageFile}.tmp`;
-    fs.writeFileSync(tmp, payload, 'utf-8');
-    fs.renameSync(tmp, this.storageFile);
+    try {
+      const dir = path.dirname(this.storageFile);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      const payload = JSON.stringify(Array.from(this.store.values()), null, 0);
+      const tmp = `${this.storageFile}.tmp`;
+      fs.writeFileSync(tmp, payload, 'utf-8');
+      fs.renameSync(tmp, this.storageFile);
+    } catch {}
   }
 
   /**

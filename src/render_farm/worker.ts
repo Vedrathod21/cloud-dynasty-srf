@@ -1,11 +1,7 @@
 /**
- * SRF-001 Ground GPU Render Farm · Multi-Workload Procedural Render & Compression Engine
- * Supports:
- *  - image_generation (ComfyUI / Stable Diffusion workflow + procedural atmospheric artwork PNG)
- *  - video_generation (4-frame storyboard contact sheet PNG + AV1/H.265 FFmpeg pipeline manifest)
- *  - blender_render   (Isometric shaded 3D wireframe & lighting render PNG + Cycles CUDA manifest)
- *
- * Zero native dependencies: uses Node.js built-in zlib + deterministic pixel rasterizer.
+ * SRF-001 Ground GPU Render Farm · Hybrid Own GPU + Cloud GPU Scheduler & Render Engine
+ * Implements Module E (Own + Cloud GPU), Module F/G/H (Image/Video/3D), and Section 10
+ * Intelligent Hybrid Compute Scheduler with hard VRAM/engine constraints and cost tracking.
  */
 
 import zlib from 'node:zlib';
@@ -14,49 +10,246 @@ import { Job, JobState, WorkloadType } from '../backend/job.js';
 
 export const resultImageStore = new Map<string, Buffer>();
 
+export type WorkerTier = 'own' | 'cloud';
+export type WorkerState = 'idle' | 'busy' | 'offline';
+
 export interface GpuWorkerNode {
   worker_id: string;
+  tier: WorkerTier;
+  provider: string;
   gpu_model: string;
   vram_gb: number;
+  ram_gb: number;
   cuda_cores: number;
-  status: 'idle' | 'rendering';
+  supported_engines: WorkloadType[];
+  hourly_cost_usd: number;
+  status: WorkerState;
   jobs_completed: number;
+  total_cost_usd: number;
   utilization_pct: number;
   temp_c: number;
 }
 
+export interface SchedulerPolicy {
+  prefer_own_gpu: boolean;
+  allow_cloud_spillover: boolean;
+  max_cloud_cost_per_job_usd: number;
+}
+
+export const schedulerPolicy: SchedulerPolicy = {
+  prefer_own_gpu: true,
+  allow_cloud_spillover: true,
+  max_cloud_cost_per_job_usd: 1.5,
+};
+
 export const gpuCluster: GpuWorkerNode[] = [
   {
-    worker_id: 'gpu-node-in-01',
-    gpu_model: 'NVIDIA H100 80GB SXM',
-    vram_gb: 80,
-    cuda_cores: 16896,
+    worker_id: 'own-gpu-01',
+    tier: 'own',
+    provider: 'On-Prem Bengaluru',
+    gpu_model: 'NVIDIA RTX 4090 24GB',
+    vram_gb: 24,
+    ram_gb: 64,
+    cuda_cores: 16384,
+    supported_engines: ['image_generation', 'blender_render'],
+    hourly_cost_usd: 0,
     status: 'idle',
     jobs_completed: 0,
-    utilization_pct: 12,
-    temp_c: 41,
+    total_cost_usd: 0,
+    utilization_pct: 10,
+    temp_c: 39,
   },
   {
-    worker_id: 'gpu-node-in-02',
+    worker_id: 'own-gpu-02',
+    tier: 'own',
+    provider: 'On-Prem Bengaluru',
+    gpu_model: 'NVIDIA RTX 4090 24GB',
+    vram_gb: 24,
+    ram_gb: 64,
+    cuda_cores: 16384,
+    supported_engines: ['image_generation', 'video_generation', 'blender_render'],
+    hourly_cost_usd: 0,
+    status: 'idle',
+    jobs_completed: 0,
+    total_cost_usd: 0,
+    utilization_pct: 8,
+    temp_c: 37,
+  },
+  {
+    worker_id: 'cloud-a100-01',
+    tier: 'cloud',
+    provider: 'Cloud GPU Adapter (IN-West)',
     gpu_model: 'NVIDIA A100 80GB PCIe',
     vram_gb: 80,
+    ram_gb: 128,
     cuda_cores: 6912,
+    supported_engines: ['image_generation', 'video_generation', 'blender_render'],
+    hourly_cost_usd: 1.49,
     status: 'idle',
     jobs_completed: 0,
-    utilization_pct: 8,
-    temp_c: 38,
+    total_cost_usd: 0,
+    utilization_pct: 4,
+    temp_c: 35,
   },
   {
-    worker_id: 'gpu-node-in-03',
-    gpu_model: 'NVIDIA RTX 4090 24GB (Blender)',
-    vram_gb: 24,
-    cuda_cores: 16384,
+    worker_id: 'cloud-h100-01',
+    tier: 'cloud',
+    provider: 'Cloud GPU Adapter (SG-East)',
+    gpu_model: 'NVIDIA H100 80GB SXM',
+    vram_gb: 80,
+    ram_gb: 256,
+    cuda_cores: 16896,
+    supported_engines: ['image_generation', 'video_generation', 'blender_render'],
+    hourly_cost_usd: 2.89,
     status: 'idle',
     jobs_completed: 0,
-    utilization_pct: 5,
+    total_cost_usd: 0,
+    utilization_pct: 6,
     temp_c: 36,
   },
 ];
+
+export function requiredVramGb(job: Job): number {
+  if (job.job_type === 'video_generation') return 24;
+  if (job.job_type === 'blender_render') return 16;
+  return job.width * job.height >= 768 * 768 ? 16 : 12;
+}
+
+export function estimatedJobHours(job: Job): number {
+  if (job.job_type === 'video_generation') return 0.18;
+  if (job.job_type === 'blender_render') return 0.12;
+  return 0.04;
+}
+
+export interface SchedulingDecision {
+  worker: GpuWorkerNode | null;
+  reason: string;
+  estimated_cost_usd: number;
+  required_vram_gb: number;
+}
+
+/**
+ * Section 10 Intelligent Hybrid Compute Scheduler:
+ * 1) Hard constraints: online/idle, supported engine, VRAM >= required.
+ * 2) Policy: Prefer Own GPU when available; spill over to eligible Cloud GPU if Own GPUs are busy/offline
+ *    and cloud cost fits within max_cloud_cost_per_job_usd (urgent jobs prioritize fastest GPU).
+ */
+export function selectWorkerForJob(job: Job): SchedulingDecision {
+  const reqVram = requiredVramGb(job);
+  const estHours = estimatedJobHours(job);
+
+  const eligible = gpuCluster.filter(
+    (w) =>
+      w.status === 'idle' &&
+      w.vram_gb >= reqVram &&
+      w.supported_engines.includes(job.job_type)
+  );
+
+  if (eligible.length === 0) {
+    return {
+      worker: null,
+      reason: `No idle GPU meets hard constraints (${job.job_type}, >= ${reqVram} GB VRAM). Held for retry.`,
+      estimated_cost_usd: 0,
+      required_vram_gb: reqVram,
+    };
+  }
+
+  const ownCandidates = eligible.filter((w) => w.tier === 'own');
+  const cloudCandidates = eligible
+    .filter((w) => w.tier === 'cloud')
+    .sort((a, b) => a.hourly_cost_usd - b.hourly_cost_usd);
+
+  // Urgent high-priority jobs pick highest VRAM/CUDA available (including cloud H100 if budget permits)
+  if (job.priority === 'high' && schedulerPolicy.allow_cloud_spillover && cloudCandidates.length > 0) {
+    const fastest = [...eligible].sort((a, b) => b.vram_gb - a.vram_gb || b.cuda_cores - a.cuda_cores)[0];
+    const cost = Number((fastest.hourly_cost_usd * estHours).toFixed(4));
+    if (fastest.tier === 'own' || cost <= schedulerPolicy.max_cloud_cost_per_job_usd) {
+      return {
+        worker: fastest,
+        reason: `High-priority job routed to fastest eligible worker ${fastest.worker_id} (${fastest.gpu_model}, est $${cost.toFixed(3)})`,
+        estimated_cost_usd: cost,
+        required_vram_gb: reqVram,
+      };
+    }
+  }
+
+  if (schedulerPolicy.prefer_own_gpu && ownCandidates.length > 0) {
+    const picked = ownCandidates.sort((a, b) => a.utilization_pct - b.utilization_pct)[0];
+    return {
+      worker: picked,
+      reason: `Own GPU available → assigned ${picked.worker_id} (${picked.gpu_model}, $0.00 cloud cost)`,
+      estimated_cost_usd: 0,
+      required_vram_gb: reqVram,
+    };
+  }
+
+  if (!schedulerPolicy.allow_cloud_spillover) {
+    return {
+      worker: null,
+      reason: 'Own GPUs busy/offline and cloud spillover is disabled by policy.',
+      estimated_cost_usd: 0,
+      required_vram_gb: reqVram,
+    };
+  }
+
+  for (const cw of cloudCandidates) {
+    const cost = Number((cw.hourly_cost_usd * estHours).toFixed(4));
+    if (cost <= schedulerPolicy.max_cloud_cost_per_job_usd) {
+      return {
+        worker: cw,
+        reason: `Own GPU unavailable → spilled over to ${cw.worker_id} (${cw.gpu_model}, est $${cost.toFixed(3)})`,
+        estimated_cost_usd: cost,
+        required_vram_gb: reqVram,
+      };
+    }
+  }
+
+  return {
+    worker: null,
+    reason: `Eligible cloud GPUs exceed max budget ($${schedulerPolicy.max_cloud_cost_per_job_usd.toFixed(2)}/job). Queued.`,
+    estimated_cost_usd: 0,
+    required_vram_gb: reqVram,
+  };
+}
+
+export function registerWorker(params: {
+  worker_id: string;
+  tier?: WorkerTier;
+  provider?: string;
+  gpu_model: string;
+  vram_gb: number;
+  ram_gb?: number;
+  cuda_cores?: number;
+  supported_engines?: WorkloadType[];
+  hourly_cost_usd?: number;
+}): GpuWorkerNode {
+  const existingIdx = gpuCluster.findIndex((w) => w.worker_id === params.worker_id);
+  const node: GpuWorkerNode = {
+    worker_id: params.worker_id,
+    tier: params.tier === 'cloud' ? 'cloud' : 'own',
+    provider: params.provider || (params.tier === 'cloud' ? 'Cloud Provider' : 'On-Prem Node'),
+    gpu_model: params.gpu_model,
+    vram_gb: Math.max(8, Math.min(256, Math.floor(params.vram_gb))),
+    ram_gb: Math.max(16, Math.min(1024, Math.floor(params.ram_gb ?? 64))),
+    cuda_cores: Math.max(1024, Math.floor(params.cuda_cores ?? 8192)),
+    supported_engines:
+      params.supported_engines && params.supported_engines.length > 0
+        ? params.supported_engines
+        : ['image_generation', 'video_generation', 'blender_render'],
+    hourly_cost_usd: Math.max(0, Number(params.hourly_cost_usd ?? (params.tier === 'cloud' ? 1.2 : 0))),
+    status: 'idle',
+    jobs_completed: 0,
+    total_cost_usd: 0,
+    utilization_pct: 5,
+    temp_c: 36,
+  };
+  if (existingIdx >= 0) {
+    gpuCluster[existingIdx] = node;
+  } else {
+    gpuCluster.push(node);
+  }
+  return node;
+}
 
 const FONT_5X7: Record<string, string[]> = {
   A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
@@ -68,7 +261,7 @@ const FONT_5X7: Record<string, string[]> = {
   G: ['01110', '10001', '10000', '10111', '10001', '10001', '01110'],
   H: ['10001', '10001', '10001', '11111', '10001', '10001', '10001'],
   I: ['01110', '00100', '00100', '00100', '00100', '00100', '01110'],
-  J: ['00111', '00010', '00010', '00010', '10010', '10010', '01100'],
+  J: ['00111', '00010', '00010', '00010', '00010', '10010', '01100'],
   K: ['10001', '10010', '10100', '11000', '10100', '10010', '10001'],
   L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
   M: ['10001', '11011', '10101', '10101', '10001', '10001', '10001'],
@@ -304,7 +497,6 @@ function renderProceduralScene(
   const s3 = parseInt(seedHex.slice(4, 6), 16) / 255;
 
   if (workload === 'blender_render') {
-    // Deep studio gradient + isometric floor grid + shaded 3D wireframe polyhedron
     for (let y = 0; y < h; y++) {
       const ty = y / Math.max(1, h - 1);
       for (let x = 0; x < w; x++) {
@@ -314,7 +506,6 @@ function renderProceduralScene(
         pixels[idx + 2] = clampByte(28 + ty * 40 + s3 * 22);
       }
     }
-    // Perspective ground grid
     const horizon = Math.floor(h * 0.52);
     for (let i = -8; i <= 8; i++) {
       drawLine(pixels, w, h, w / 2 + i * 24, horizon, w / 2 + i * 110, h, [38, 56, 78]);
@@ -323,7 +514,6 @@ function renderProceduralScene(
       const y = horizon + Math.pow(r / 7, 1.65) * (h - horizon);
       drawLine(pixels, w, h, 0, y, w - 1, y, [38, 56, 78]);
     }
-    // Shaded 3D isometric cube
     const cx = w * 0.5;
     const cy = h * 0.48;
     const rad = Math.min(w, h) * 0.24;
@@ -362,7 +552,6 @@ function renderProceduralScene(
     return;
   }
 
-  // Atmospheric alpine / orbital sky gradient + solar disc + layered mountain ridges
   const skyTop: [number, number, number] = [14 + s1 * 36, 22 + s2 * 38, 46 + s3 * 65];
   const skyHor: [number, number, number] = [145 + s2 * 95, 92 + s1 * 88, 68 + s3 * 60];
   const sunX = w * (0.28 + s1 * 0.44) + phaseOffset * 28;
@@ -381,7 +570,6 @@ function renderProceduralScene(
       let g = baseG;
       let b = baseB;
 
-      // Solar glow
       const dx = x - sunX;
       const dy = y - sunY;
       const dist = Math.sqrt(dx * dx + dy * dy);
@@ -397,7 +585,6 @@ function renderProceduralScene(
         b = 210;
       }
 
-      // Layered procedural mountain silhouettes
       const nx = x / w + phaseOffset * 0.12;
       const ridge1 =
         h * 0.56 -
@@ -431,10 +618,14 @@ function renderProceduralScene(
     }
   }
 
-  // Deterministic starfield in upper sky
   for (let i = 0; i < 45; i++) {
-    const sx = Math.floor(((i * 97 + parseInt(seedHex.slice((i % 12) * 2, (i % 12) * 2 + 2), 16)) % w));
-    const sy = Math.floor(((i * 53 + parseInt(seedHex.slice(((i + 3) % 12) * 2, ((i + 3) % 12) * 2 + 2), 16)) % Math.max(20, Math.floor(h * 0.42))));
+    const sx = Math.floor(
+      (i * 97 + parseInt(seedHex.slice((i % 12) * 2, (i % 12) * 2 + 2), 16)) % w
+    );
+    const sy = Math.floor(
+      (i * 53 + parseInt(seedHex.slice(((i + 3) % 12) * 2, ((i + 3) % 12) * 2 + 2), 16)) %
+        Math.max(20, Math.floor(h * 0.42))
+    );
     setPixel(pixels, w, h, sx, sy, 240, 245, 255);
   }
 }
@@ -444,7 +635,8 @@ export function generateWorkloadRender(
   width = 640,
   height = 480,
   jobId = '',
-  workload: WorkloadType = 'image_generation'
+  workload: WorkloadType = 'image_generation',
+  workerLabel = 'GROUND GPU FARM'
 ): { pngBytes: Buffer; rawRgbBytes: number; sha256: string } {
   const safeW = Math.max(160, Math.min(1024, Math.floor(width)));
   const safeH = Math.max(120, Math.min(1024, Math.floor(height)));
@@ -452,7 +644,6 @@ export function generateWorkloadRender(
   const pixels = new Uint8Array(safeW * safeH * 3);
 
   if (workload === 'video_generation') {
-    // 2x2 cinema storyboard strip simulating AV1 keyframe sequence
     const halfW = Math.floor(safeW / 2);
     const halfH = Math.floor(safeH / 2);
     for (let q = 0; q < 4; q++) {
@@ -476,7 +667,6 @@ export function generateWorkloadRender(
     renderProceduralScene(pixels, safeW, safeH, seedHex, workload, 0);
   }
 
-  // Subtle top & bottom HUD scrims for job metadata legibility
   fillRectAlpha(pixels, safeW, safeH, 0, 0, safeW - 1, 52, [7, 9, 14], 0.72);
   fillRectAlpha(pixels, safeW, safeH, 0, safeH - 64, safeW - 1, safeH - 1, [7, 9, 14], 0.78);
   drawRectOutline(pixels, safeW, safeH, 4, 4, safeW - 5, safeH - 5, 2, [245, 158, 11]);
@@ -489,9 +679,8 @@ export function generateWorkloadRender(
         : 'COMFYUI DIFFUSION ENGINE';
 
   drawText(pixels, safeW, safeH, 16, 14, `CLOUD DYNASTY · SRF-001 · ${engineLabel}`, 1, [245, 195, 95]);
-  drawText(pixels, safeW, safeH, 16, 30, `JOB ${jobId} · ${safeW}×${safeH} · GROUND GPU FARM`, 1, [205, 215, 232]);
+  drawText(pixels, safeW, safeH, 16, 30, `JOB ${jobId} · ${safeW}×${safeH} · ${workerLabel}`, 1, [205, 215, 232]);
 
-  // Prompt line in bottom scrim
   const maxChars = Math.max(24, Math.floor((safeW - 32) / 6));
   const clipped = prompt.length > maxChars * 2 ? `${prompt.slice(0, maxChars * 2 - 3)}...` : prompt;
   drawText(pixels, safeW, safeH, 16, safeH - 48, clipped.slice(0, maxChars), 1, [240, 244, 250]);
@@ -517,12 +706,19 @@ export function generateWorkloadRender(
   };
 }
 
-function buildWorkflowManifest(job: Job, worker: GpuWorkerNode): Record<string, unknown> {
+function buildWorkflowManifest(
+  job: Job,
+  worker: GpuWorkerNode,
+  decision: SchedulingDecision
+): Record<string, unknown> {
   if (job.job_type === 'video_generation') {
     return {
       pipeline: 'Wan2.1 / SVD + FFmpeg AV1 Satellite Packager',
       worker: worker.worker_id,
+      tier: worker.tier,
       gpu: worker.gpu_model,
+      scheduler_decision: decision.reason,
+      estimated_cost_usd: decision.estimated_cost_usd,
       frames: 96,
       fps: 24,
       codec: job.codec || 'av1-crf36',
@@ -534,7 +730,10 @@ function buildWorkflowManifest(job: Job, worker: GpuWorkerNode): Record<string, 
     return {
       pipeline: 'Blender 4.3 Headless Cycles OPTIX/CUDA',
       worker: worker.worker_id,
+      tier: worker.tier,
       gpu: worker.gpu_model,
+      scheduler_decision: decision.reason,
+      estimated_cost_usd: decision.estimated_cost_usd,
       samples: 256,
       denoiser: 'OpenImageDenoise',
       output_format: job.codec || 'zstd-png',
@@ -545,7 +744,10 @@ function buildWorkflowManifest(job: Job, worker: GpuWorkerNode): Record<string, 
   return {
     pipeline: 'ComfyUI txt2img_workflow.json (SDXL / TensorRT)',
     worker: worker.worker_id,
+    tier: worker.tier,
     gpu: worker.gpu_model,
+    scheduler_decision: decision.reason,
+    estimated_cost_usd: decision.estimated_cost_usd,
     steps: 24,
     cfg: 7.5,
     sampler: 'euler',
@@ -555,12 +757,16 @@ function buildWorkflowManifest(job: Job, worker: GpuWorkerNode): Record<string, 
 }
 
 export function executeJob(job: Job): Job {
-  job.transition(JobState.RENDERING, 10);
+  const decision = selectWorkerForJob(job);
+  if (!decision.worker) {
+    job.transition(JobState.FAILED, 9);
+    job.error = decision.reason;
+    job.metadata.scheduler_decision = decision.reason;
+    return job;
+  }
 
-  const workerIdx =
-    job.job_type === 'blender_render' ? 2 : job.job_type === 'video_generation' ? 1 : 0;
-  const worker = gpuCluster[workerIdx];
-  worker.status = 'rendering';
+  const worker = decision.worker;
+  job.transition(JobState.RENDERING, 10);
   worker.utilization_pct = 94;
   worker.temp_c = 68;
 
@@ -570,10 +776,10 @@ export function executeJob(job: Job): Job {
       job.width,
       job.height,
       job.job_id,
-      job.job_type
+      job.job_type,
+      `${worker.tier.toUpperCase()} ${worker.worker_id.toUpperCase()}`
     );
 
-    // Real compression step for narrow satellite downlink
     job.transition(JobState.COMPRESSING, 11);
     const compressedBytes = zlib.deflateSync(pngBytes, { level: 9 }).length;
     const ratio = rawRgbBytes > 0 ? Number((rawRgbBytes / Math.max(1, pngBytes.length)).toFixed(2)) : 1;
@@ -591,21 +797,23 @@ export function executeJob(job: Job): Job {
             : 'comfyui-procedural-fallback',
       assigned_gpu: worker.gpu_model,
       assigned_worker: worker.worker_id,
+      worker_tier: worker.tier,
+      scheduler_decision: decision.reason,
+      estimated_cost_usd: decision.estimated_cost_usd,
       raw_rgb_bytes: rawRgbBytes,
       result_bytes: pngBytes.length,
       deflate_wire_bytes: compressedBytes,
       compression_ratio: ratio,
-      workflow_manifest: buildWorkflowManifest(job, worker),
+      workflow_manifest: buildWorkflowManifest(job, worker, decision),
     };
 
     worker.jobs_completed += 1;
-    worker.status = 'idle';
-    worker.utilization_pct = 14 + (worker.jobs_completed % 9);
-    worker.temp_c = 42 + (worker.jobs_completed % 7);
+    worker.total_cost_usd = Number((worker.total_cost_usd + decision.estimated_cost_usd).toFixed(4));
+    worker.utilization_pct = 12 + (worker.jobs_completed % 9);
+    worker.temp_c = 41 + (worker.jobs_completed % 7);
 
     job.transition(JobState.COMPLETED, 11);
   } catch (err) {
-    worker.status = 'idle';
     worker.utilization_pct = 10;
     job.transition(JobState.FAILED, 10);
     job.error = err instanceof Error ? err.message : String(err);

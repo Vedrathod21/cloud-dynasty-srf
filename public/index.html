@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SRF-001 · Sneakernet Render Farm</title>
-  <meta name="description" content="Cloud Dynasty Research Prototype — Offline-first phone-to-phone store-and-forward DTN mesh bridged via LEO satellite uplink to a ground GPU/CPU render farm." />
+  <meta name="description" content="Cloud Dynasty Research Prototype — Offline-first phone-to-phone store-and-forward DTN mesh bridged via LEO satellite uplink to a hybrid own + cloud GPU render farm." />
   <meta property="og:title" content="SRF-001 · Sneakernet Render Farm" />
-  <meta property="og:description" content="Cloud Dynasty Research Prototype — Offline-first phone-to-phone store-and-forward DTN mesh bridged via LEO satellite uplink to a ground GPU/CPU render farm." />
+  <meta property="og:description" content="Cloud Dynasty Research Prototype — Offline-first phone-to-phone store-and-forward DTN mesh bridged via LEO satellite uplink to a hybrid own + cloud GPU render farm." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -19,9 +19,9 @@
     <nav class="topbar-nav" aria-label="Primary Navigation">
       <button class="nav-link active" data-view="mission">Mission Control</button>
       <button class="nav-link" data-view="satellite">Satellite Link</button>
-      <button class="nav-link" data-view="farm">Render Farm</button>
-      <button class="nav-link" data-view="security">Security Lab</button>
-      <button class="nav-link" data-view="architecture">Architecture</button>
+      <button class="nav-link" data-view="farm">Hybrid GPU Farm</button>
+      <button class="nav-link" data-view="security">Security &amp; QA</button>
+      <button class="nav-link" data-view="architecture">Master Blueprint</button>
     </nav>
     <div class="topbar-action">
       <button class="btn btn-primary btn-sm" id="btn-header-new-job">New Render Job</button>
@@ -29,12 +29,11 @@
   </header>
 
   <main class="workspace">
-    <!-- VIEW 1: MISSION CONTROL (Asymmetric Split Console) -->
+    <!-- VIEW 1: MISSION CONTROL -->
     <section id="view-mission" class="view-section active">
       <div class="kpi-strip" id="mission-kpis"></div>
 
       <div class="split-console">
-        <!-- Left Parameter & Execution Column -->
         <aside class="panel">
           <div class="panel-header">
             <h1 class="panel-title">Job Submission Workbench</h1>
@@ -114,19 +113,21 @@
           </div>
         </aside>
 
-        <!-- Main Viewport Stage -->
         <div class="stack-md">
           <div class="panel">
             <div class="panel-header">
-              <h2 class="panel-title">Hybrid Sneakernet Mesh &amp; Space Bridge Topology</h2>
-              <div class="meta-line" id="topology-meta">5 hops · BLE / Wi-Fi Direct · LEO Satellite · Ground GPU</div>
+              <h2 class="panel-title">Dual-Relay Sneakernet Mesh &amp; LEO Space Bridge</h2>
+              <div class="meta-line" id="topology-meta">Click any node to inspect or simulate relay disconnect</div>
             </div>
 
             <div class="topology-stage" id="topology-svg-container"></div>
 
             <div class="node-inspector" id="node-strip"></div>
 
-            <div id="selected-node-detail" class="meta-line" style="padding-top:4px;"></div>
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-top:4px;">
+              <div id="selected-node-detail" class="meta-line"></div>
+              <button class="btn btn-secondary btn-sm" id="btn-toggle-node-online">Toggle Node Online</button>
+            </div>
           </div>
 
           <div class="two-col">
@@ -238,22 +239,51 @@
       </div>
     </section>
 
-    <!-- VIEW 3: GROUND GPU RENDER FARM -->
+    <!-- VIEW 3: HYBRID OWN + CLOUD GPU RENDER FARM -->
     <section id="view-farm" class="view-section">
-      <div class="three-col" id="gpu-cluster-cards" style="margin-bottom:20px;"></div>
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-header">
+          <h2 class="panel-title">Intelligent Hybrid Compute Scheduler (Own GPU + Cloud GPU)</h2>
+          <div class="meta-line" id="farm-spend-meta">Loading cluster policy...</div>
+        </div>
+        <div class="field-row-3" style="align-items:end;margin-bottom:16px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="policy-prefer-own">Own Server Preference</label>
+            <select id="policy-prefer-own">
+              <option value="true">Prefer Own GPUs First ($0/hr)</option>
+              <option value="false">Use Cloud GPUs Immediately</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="policy-cloud-spill">Cloud Spillover</label>
+            <select id="policy-cloud-spill">
+              <option value="true">Allow Cloud GPU Failover</option>
+              <option value="false">Own GPUs Only (Queue when Busy)</option>
+            </select>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="policy-max-cost">Max Cloud Cost / Job (USD)</label>
+            <div style="display:flex;gap:8px;">
+              <input id="policy-max-cost" type="number" step="0.1" value="1.5" min="0" max="50" />
+              <button class="btn btn-primary btn-sm" id="btn-policy-save">Save Policy</button>
+            </div>
+          </div>
+        </div>
+        <div class="four-col" id="gpu-cluster-cards"></div>
+      </div>
 
       <div class="two-col" style="margin-bottom:20px;">
         <div class="panel">
           <div class="panel-header">
             <h2 class="panel-title">Direct Ground Farm Job API</h2>
-            <div class="meta-line">POST /api/v1/jobs · Synchronous execution</div>
+            <div class="meta-line">POST /api/v1/jobs · Hard VRAM &amp; engine scheduling</div>
           </div>
           <div class="field">
             <label for="api-workload">Workload Type</label>
             <select id="api-workload">
               <option value="image_generation">AI Image Generation (ComfyUI / SDXL)</option>
-              <option value="video_generation">AI Video Generation (AV1 Storyboard)</option>
-              <option value="blender_render">3D Rendering (Blender Cycles CUDA)</option>
+              <option value="video_generation">AI Video Generation (AV1 Storyboard · 24GB VRAM)</option>
+              <option value="blender_render">3D Rendering (Blender Cycles CUDA · 16GB VRAM)</option>
             </select>
           </div>
           <div class="field">
@@ -273,20 +303,20 @@
               <label for="api-priority">Priority</label>
               <select id="api-priority">
                 <option value="normal">Normal</option>
-                <option value="high">High</option>
+                <option value="high">High (Fastest GPU)</option>
                 <option value="low">Low</option>
               </select>
             </div>
           </div>
           <div class="btn-group">
-            <button class="btn btn-primary" id="btn-api-submit">Execute on GPU Farm</button>
+            <button class="btn btn-primary" id="btn-api-submit">Schedule &amp; Render Job</button>
             <button class="btn btn-secondary" id="btn-health-check">Check Health API</button>
           </div>
         </div>
 
         <div class="panel">
           <div class="panel-header">
-            <h2 class="panel-title">Job Output &amp; Pipeline Manifest</h2>
+            <h2 class="panel-title">Job Output &amp; Scheduler Manifest</h2>
             <div class="meta-line" id="api-manifest-meta">Select any job below or execute a new render</div>
           </div>
           <div class="render-preview" id="api-preview" style="margin-bottom:12px;">
@@ -312,7 +342,7 @@
               <tr>
                 <th>Job ID</th>
                 <th>Workload</th>
-                <th>Source Node</th>
+                <th>Worker / Tier</th>
                 <th>State</th>
                 <th>Resolution</th>
                 <th>Compression</th>
@@ -327,8 +357,35 @@
       </div>
     </section>
 
-    <!-- VIEW 4: SECURITY, CHUNKING & FAULT INJECTION LAB -->
+    <!-- VIEW 4: SECURITY, FAULT INJECTION & 10-TARGET QA SUITE -->
     <section id="view-security" class="view-section">
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-header">
+          <h2 class="panel-title">Prototype Acceptance Verification Suite (10 Engineering Targets)</h2>
+          <div class="btn-group">
+            <span class="meta-line" id="qa-summary-meta">Ready to run live engine verification</span>
+            <button class="btn btn-primary btn-sm" id="btn-run-qa">Run 10-Target Acceptance Suite</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Verification Test</th>
+                <th>Target</th>
+                <th>Status</th>
+                <th>Runtime</th>
+                <th>Evidence</th>
+              </tr>
+            </thead>
+            <tbody id="qa-results-body">
+              <tr><td colspan="6" style="color:var(--text-muted);">Click "Run 10-Target Acceptance Suite" to verify discovery, SHA-256 chunks, delta resume, alternate relay failover, duplicate suppression, cloud GPU spillover, unauthorized node rejection, satellite blackout hold, and E2E delivery.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="split-console">
         <aside class="panel">
           <div class="panel-header">
@@ -369,41 +426,42 @@
       </div>
     </section>
 
-    <!-- VIEW 5: ARCHITECTURE, ROADMAP, TEAMS & REGULATORY -->
+    <!-- VIEW 5: MASTER ENGINEERING BLUEPRINT -->
     <section id="view-architecture" class="view-section">
       <div class="stack-md">
         <div class="panel">
           <div class="panel-header">
-            <h2 class="panel-title">01. Complete 14-Stage Hybrid Sneakernet Data Flow</h2>
-            <div class="meta-line">Edge phones act as carriers &amp; gateways · Ground GPU clusters execute heavy compute</div>
+            <h2 class="panel-title">01. Eight-Layer Master System Architecture</h2>
+            <div class="meta-line">Compute can be centralized, connectivity does not have to be · Android + Linux + Hybrid GPU</div>
           </div>
-          <div class="stage-grid" id="stages-grid"></div>
+          <div class="stage-grid" id="layers-grid"></div>
         </div>
 
         <div class="panel">
           <div class="panel-header">
-            <h2 class="panel-title">02. Six-Phase Development Roadmap</h2>
-            <div class="segmented" id="roadmap-tabs">
-              <button class="seg-btn active" data-phase="1">Phase 1</button>
-              <button class="seg-btn" data-phase="2">Phase 2</button>
-              <button class="seg-btn" data-phase="3">Phase 3</button>
-              <button class="seg-btn" data-phase="4">Phase 4</button>
-              <button class="seg-btn" data-phase="5">Phase 5</button>
-              <button class="seg-btn" data-phase="6">Phase 6</button>
-            </div>
+            <h2 class="panel-title">02. Ten Engineering Milestones (22-Week Research Schedule)</h2>
+            <div class="segmented" id="milestone-tabs" style="overflow-x:auto;max-width:100%;"></div>
           </div>
-          <div id="roadmap-detail"></div>
+          <div id="milestone-detail"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">03. Three-Stage Physical Hardware Architecture &amp; BOM</h2>
+            <div class="meta-line">Research Prototype → Hybrid Production Testbed → Satellite-Connected Infrastructure</div>
+          </div>
+          <div class="three-col" id="hardware-grid"></div>
         </div>
 
         <div class="two-col">
           <div class="panel">
             <div class="panel-header">
-              <h2 class="panel-title">03. Five Major Departments &amp; 12 Engineering Teams</h2>
+              <h2 class="panel-title">04. Five Major Departments &amp; 12 Engineering Teams</h2>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Department / Division</th><th>Engineering Teams &amp; Scope</th></tr>
+                  <tr><th>Department / Command</th><th>Teams &amp; Engineering Mandate</th></tr>
                 </thead>
                 <tbody id="org-table-body"></tbody>
               </table>
@@ -412,21 +470,21 @@
 
           <div class="panel">
             <div class="panel-header">
-              <h2 class="panel-title">04. India Satcom Regulatory Path (Dec 2026)</h2>
-              <div class="meta-line">Research summary · Zero RF transmitted by emulator</div>
+              <h2 class="panel-title">05. India Satcom Regulatory Path &amp; Protocol Standards</h2>
+              <div class="meta-line">IETF RFC 9171 (BPv7) · RFC 9172 (BPSec) · Zero RF transmitted</div>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Authority</th><th>Mandate &amp; Clearance Path</th></tr>
+                  <tr><th>Authority / Standard</th><th>Mandate &amp; Clearance Path</th></tr>
                 </thead>
                 <tbody>
                   <tr><td class="mono">DoT</td><td>Telecommunications Act 2023 &amp; 2026 Authorisation Rules (GMPCS / Commercial &amp; Captive VSAT CUG via Saral Sanchar)</td></tr>
                   <tr><td class="mono">WPC Wing</td><td>Spectrum frequency assignment, SACFA siting clearance, Wireless Operating Licence, Equipment Type Approval (ETA)</td></tr>
                   <tr><td class="mono">IN-SPACe</td><td>Space activity &amp; non-Indian LEO constellation authorisation (OneWeb, Jio Satellite, Starlink) and ground station clearance</td></tr>
                   <tr><td class="mono">MHA / Security</td><td>Mandatory Indian gateway location, lawful interception readiness, and national security compliance review</td></tr>
-                  <tr><td class="mono">TRAI</td><td>Nov 2026 Satellite Communication Network Provider (SCN) authorisation &amp; spectrum recommendations</td></tr>
-                  <tr><td class="mono">NOCC</td><td>Network Operations Control Centre carrier plan approval before live RF operation</td></tr>
+                  <tr><td class="mono">TRAI / NOCC</td><td>Nov 2026 SCN provider authorisation recommendations and NOCC carrier plan approval prior to live RF operation</td></tr>
+                  <tr><td class="mono">RFC 9171 / 9172</td><td>IETF Bundle Protocol v7 store-carry-forward framing and Bundle Protocol Security cryptographic authentication</td></tr>
                 </tbody>
               </table>
             </div>
@@ -437,8 +495,8 @@
   </main>
 
   <footer class="footer">
-    <span>SRF-001 · Sneakernet Render Farm — Cloud Dynasty Research Prototype</span>
-    <span>No traditional internet required at the user edge · Software satellite emulator only</span>
+    <span>SRF-001 · Sneakernet Render Farm — Cloud Dynasty Master Engineering Blueprint</span>
+    <span>No traditional internet required at the user edge · Compute can be centralized, connectivity does not have to be</span>
   </footer>
 
   <script src="/app.js"></script>

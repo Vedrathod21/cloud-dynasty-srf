@@ -32,92 +32,69 @@
     },
   };
 
-  const STAGES_14 = [
-    ['01', 'Remote User Phone', 'Offline Android device captures AI image, video, or 3D render prompt.'],
-    ['02', 'Local Sneakernet Mesh', 'Job is encrypted with AES-256-GCM, chunked, and signed with Ed25519.'],
-    ['03', 'BLE & Wi-Fi Direct', 'Peer discovery over BLE advertisements; bulk chunk handoff via Wi-Fi Direct.'],
-    ['04', 'Multi-Hop Store-and-Forward', 'Courier phones carry bundles intermittently across zero-coverage terrain.'],
-    ['05', 'Satellite Gateway Device', 'Field Linux DTN gateway aggregates bundles and queues for orbital pass.'],
-    ['06', 'Satellite Uplink', 'Link-budget-aware Ka/Ku-band uplink transmits during active LEO contact.'],
-    ['07', 'LEO / GEO Space Bridge', 'Space segment bridges disconnected regions across 550 km orbital hop.'],
-    ['08', 'Ground Station Gateway', 'Authorized earth station receives bundles and forwards over terrestrial fiber.'],
-    ['09', 'Distributed GPU Render Farm', 'Scheduler assigns jobs across NVIDIA H100, A100, and RTX 4090 nodes.'],
-    ['10', 'AI & 3D Rendering Engine', 'ComfyUI / Stable Diffusion, FFmpeg video models, or headless Blender Cycles.'],
-    ['11', 'Result Compression', 'AV1 / H.265 / Zstd compression minimizes narrow-band satellite downlink size.'],
-    ['12', 'Satellite Downlink', 'Encrypted, chunked result bundle returns over the next orbital window.'],
-    ['13', 'Gateway-to-Phone Mesh', 'Store-and-forward relays return verified chunks back to the origin village.'],
-    ['14', 'Origin User Delivery', 'User device checks SHA-256 + Ed25519, decrypts AES-256-GCM, and displays result.'],
+  const LAYERS_8 = [
+    ['Layer 1', 'User Application Layer', 'Android Kotlin/Compose app, Linux client, prompt submission, offline job tracker, local result viewer.'],
+    ['Layer 2', 'Device & Edge Layer', 'Android smartphones, Linux mini PCs, local Room/SQLite durable queues, battery-aware courier relays.'],
+    ['Layer 3', 'Mesh Networking Layer', 'BLE discovery & advertisements, Wi-Fi Direct high-speed transfer, Wi-Fi LAN, Linux MANET multi-hop routing.'],
+    ['Layer 4', 'DTN Transport Layer', 'IETF RFC 9171 BPv7 bundles, SHA-256 chunking, retry engine, deduplication, resumable delta recovery.'],
+    ['Layer 5', 'Satellite Gateway Layer', 'Industrial Linux gateway, contact window detection, Ka/Ku uplink/downlink scheduling, gateway failover.'],
+    ['Layer 6', 'Ground & Cloud Infrastructure', 'Hybrid own GPU servers + cloud GPU adapters, FastAPI control plane, PostgreSQL, MinIO object storage.'],
+    ['Layer 7', 'AI Compute Layer', 'ComfyUI / Stable Diffusion image workers, PyTorch/FFmpeg video engine, headless Blender Cycles 3D farm.'],
+    ['Layer 8', 'Result Delivery Layer', 'Adaptive AV1 / H.265 / WebP / Zstd compression, AES-256-GCM encryption, satellite downlink & alternate relay return.'],
   ];
 
-  const ROADMAP_PHASES = {
-    1: {
-      title: 'Phase 1: Offline Mesh Prototype',
-      focus: 'Android-to-Android discovery and resilient multi-hop transfer without cellular or Wi-Fi internet.',
-      deliverables: [
-        'BLE service UUID advertising and peer discovery (BleDiscovery.kt)',
-        'Wi-Fi Direct group formation and resumable TCP chunk streaming',
-        'Persistent store-and-forward local bundle queue with SHA-256 verification',
-        'Automatic missing/corrupted chunk detection and selective retransmission',
+  const MILESTONES_10 = [
+    { id: 1, weeks: 'Weeks 1–2', title: 'Architecture & Protocol Foundation', deliverable: 'Approved Software Architecture Document', tasks: ['System requirements & module interfaces', 'Ed25519 device identity & Zero-Trust threat model', 'BPv7 bundle & job metadata schema', 'DTN store-and-forward routing policy'] },
+    { id: 2, weeks: 'Weeks 3–5', title: 'Android + Linux Connectivity', deliverable: '3 Android phones + 1 Linux node communicating locally', tasks: ['Android Kotlin skeleton & Linux node agent', 'BLE device discovery & Wi-Fi Direct group setup', 'Device registration API (/api/v1/nodes/register)', 'Basic peer-to-peer chunk transfer'] },
+    { id: 3, weeks: 'Weeks 6–8', title: 'Store-and-Forward DTN Engine', deliverable: 'Multi-hop delivery across disconnected intermittent links', tasks: ['Persistent SQLite/Room bundle queue', 'SHA-256 chunk verification & deduplication', 'Checkpoint & selective delta chunk resume', 'Alternate relay failover when courier disconnects'] },
+    { id: 4, weeks: 'Weeks 9–10', title: 'Ground GPU Render Farm', deliverable: 'Offline-originated job rendered on owned GPU server', tasks: ['GPU worker agent & CUDA/VRAM resource detection', 'Job Submission & Worker Registration APIs', '13-state Job Lifecycle Registry', 'Object storage & checksummed result staging'] },
+    { id: 5, weeks: 'Weeks 11–12', title: 'AI Image Generation Pipeline', deliverable: 'Complete offline-to-render-to-offline image loop', tasks: ['ComfyUI / Diffusers / TensorRT workflow execution', 'Local preinstalled model registry & seed control', 'Adaptive PNG / WebP / AVIF compression', 'Encrypted return bundle delivery to origin phone'] },
+    { id: 6, weeks: 'Weeks 13–14', title: 'AI Video & 3D Blender Rendering', deliverable: 'Unified image, video, and 3D render ecosystem', tasks: ['Complete video workflow scheduling & FFmpeg AV1/H.265 encoding', 'Blender headless Cycles/Eevee scene validation', 'Frame splitting across workers & animation assembly', 'Asset dependency packaging & output validation'] },
+    { id: 7, weeks: 'Weeks 15–16', title: 'Hybrid Own + Cloud GPU Compute', deliverable: 'Own GPUs and cloud GPUs acting as one logical farm', tasks: ['Cloud provider adapter & remote provisioning', 'Hard VRAM + engine constraint filtering', 'Cloud cost cap & urgent-job spillover scheduler', 'Billing telemetry & automatic failover'] },
+    { id: 8, weeks: 'Weeks 17–18', title: 'Satellite Gateway Simulation', deliverable: 'Intermittent LEO satellite testing without RF hardware', tasks: ['Linux gateway controller & persistent uplink queue', 'Configurable latency, jitter, packet loss & bandwidth', 'LEO periodic contact window scheduling', 'Multi-hour blackout DTN hold & flush verification'] },
+    { id: 9, weeks: 'Weeks 19–22', title: 'Real Satellite Integration & QA', deliverable: 'Authorized satellite-connected rendering workflow', tasks: ['DoT / WPC / IN-SPACe / MHA compliance clearance', 'Authorized commercial or Captive VSAT CUG terminal integration', '10-target acceptance test suite & fault injection', 'Security audit & thermal/battery field validation'] },
+    { id: 10, weeks: 'Future Research', title: 'Multi-Region & Future Space Network', deliverable: 'Globally scalable space-connected AI compute network', tasks: ['Multi-region ground stations & gateway failover', 'Predictive orbital contact-graph routing', 'Autonomous workload placement & cost optimization', 'Space-to-space DTN & orbital relay research'] },
+  ];
+
+  const HARDWARE_STAGES = [
+    {
+      stage: 'Stage 1 · Research Prototype',
+      subtitle: 'Minimum viable terrestrial + simulated satcom testbed',
+      items: [
+        '3–5 Android smartphones (1 edge user + 2–4 courier relays)',
+        '1–2 Linux mini PCs (Ubuntu LTS, Wi-Fi, Ethernet, BlueZ)',
+        '1 Own NVIDIA GPU workstation (24 GB VRAM, 64 GB RAM, 2 TB NVMe, 850–1200 W PSU)',
+        'Wi-Fi router, Ethernet switch, 2 TB external SSD, UPS backup',
       ],
     },
-    2: {
-      title: 'Phase 2: Sneakernet Job Engine',
-      focus: 'End-to-end encrypted job packaging, priority scheduling, and offline state synchronization.',
-      deliverables: [
-        'BPv7-inspired Bundle Protocol envelope with TTL expiry and hop limits',
-        'Ed25519 device identity PKI and AES-256-GCM payload confidentiality',
-        'Priority job queue (Emergency / Normal / Bulk) with deterministic job IDs',
-        'Checkpointing and transfer resumption across interrupted courier sessions',
+    {
+      stage: 'Stage 2 · Hybrid Production Testbed',
+      subtitle: 'Multi-worker local cluster with cloud GPU failover',
+      items: [
+        '2–4 GPU compute workers (128–256 GB RAM per server)',
+        '10 GbE local network backbone & central MinIO object storage',
+        'Dedicated Linux DTN gateway controller & redundant power',
+        'Cloud GPU adapter + Prometheus / Grafana / DCGM monitoring',
       ],
     },
-    3: {
-      title: 'Phase 3: Satellite Gateway Integration',
-      focus: 'Field Linux gateway software bridging terrestrial wireless mesh to intermittent LEO satellite links.',
-      deliverables: [
-        'Contact-window-aware DTN uplink/downlink queue scheduler',
-        'High-latency (600+ ms), jitter, and packet-loss emulation & recovery',
-        'Authorized commercial backhaul / Captive VSAT CUG integration path',
-        'Bandwidth throttling and delta synchronization over narrow satellite channels',
+    {
+      stage: 'Stage 3 · Satellite-Connected Infrastructure',
+      subtitle: 'Field-hardened remote gateway with authorized satcom',
+      items: [
+        'Industrial Linux gateway with weatherproof enclosure',
+        'Authorized satellite terminal, modem & approved antenna',
+        'UPS + solar-ready battery backup & high-capacity SSD queue',
+        'Multi-region ground station backhaul & failover compute',
       ],
     },
-    4: {
-      title: 'Phase 4: Ground GPU Render Farm',
-      focus: 'Scalable containerized ground compute cluster executing heavy generative AI and 3D workloads.',
-      deliverables: [
-        'Distributed FastAPI / Kubernetes job scheduler with GPU availability tracking',
-        'ComfyUI / PyTorch / TensorRT image & video generation pipelines',
-        'Headless Blender Cycles CUDA 3D rendering workers',
-        'Automated AV1 / H.265 / Zstd result compression and bundle repackaging',
-      ],
-    },
-    5: {
-      title: 'Phase 5: End-to-End Integration & Fault Testing',
-      focus: 'Full-loop verification from remote Android edge through satellite gateway to GPU farm and back.',
-      deliverables: [
-        'Automated fault injection (bit flips, dropped chunks, link blackouts, GPU crashes)',
-        'Zero-trust cryptographic audit of every hop and signature chain',
-        'Thermal and battery-aware background sync tuning on Android courier devices',
-        'End-to-end latency, integrity, and disaster recovery benchmarks',
-      ],
-    },
-    6: {
-      title: 'Phase 6: Production-Ready Ecosystem',
-      focus: 'Multi-region ground render clusters, intelligent routing, and regulated deployment.',
-      deliverables: [
-        'Multi-region ground stations with automatic gateway failover',
-        'Full DoT / WPC / IN-SPACe / MHA compliance for operational terminals',
-        'Prometheus & Grafana observability across gateways and GPU nodes',
-        'Global scaling for remote villages, disaster relief zones, and field expeditions',
-      ],
-    },
-  };
+  ];
 
   const ORG_DEPARTMENTS = [
-    ['1. Research & Innovation', 'Sneakernet Architecture Team · Advanced DTN/MANET, LEO satcom, distributed AI & compression R&D'],
-    ['2. Concept & Creative Design', 'UI/UX & Product Development Team · Mobile discovery UX, topology visualization, operator dashboards'],
-    ['3. Technical Engineering', 'Wireless Mesh · Satellite Comm · AI & GPU Farm · Job Management · Mobile/Edge · Backend & Cloud · Compression'],
-    ['4. Testing, Safety & Quality', 'Cybersecurity & Trust Team · Testing, Safety & Reliability Team · Fault injection, PKI, battery & thermal QA'],
-    ['5. Production & Project Mgmt', 'Production & Ops · Chief Systems Architect · Network, AI/GPU, Software, Security, QA & Ops Directors'],
+    ['1. Research & Innovation', 'Sneakernet Architecture Team · DTN/MANET protocols, LEO satcom, distributed AI & compression R&D'],
+    ['2. Concept & Creative Design', 'UI/UX & Product Development Team · Mobile discovery UX, topology visualization, operator consoles'],
+    ['3. Technical Engineering', 'Wireless Mesh · Satellite Comm · AI & GPU Farm · Job Mgmt · Mobile/Edge · Backend & Cloud · Compression'],
+    ['4. Testing, Safety & Quality', 'Cybersecurity & Trust Team · Testing, Safety & Reliability Team · Fault injection, PKI, QA & compliance'],
+    ['5. Production & Operations', 'Chief Systems Architect · Network, AI/GPU, Software, Cybersecurity, QA & Production Directors'],
   ];
 
   function esc(str) {
@@ -137,9 +114,9 @@
 
   function stateToneClass(s) {
     const up = String(s || '').toUpperCase();
-    if (up === 'DELIVERED' || up === 'COMPLETED' || up === 'NOMINAL') return 'state-ok';
-    if (up === 'FAILED' || up === 'CORRUPTED' || up === 'EXPIRED') return 'state-err';
-    if (up.includes('HELD') || up === 'QUEUED' || up === 'PENDING') return 'state-warn';
+    if (up === 'DELIVERED' || up === 'COMPLETED' || up === 'IDLE' || up === 'PASS') return 'state-ok';
+    if (up === 'FAILED' || up === 'CORRUPTED' || up === 'OFFLINE' || up === 'FAIL') return 'state-err';
+    if (up.includes('HELD') || up === 'QUEUED' || up === 'PENDING' || up === 'BUSY') return 'state-warn';
     return 'state-info';
   }
 
@@ -159,7 +136,6 @@
     if (viewName === 'security') renderSecurityView();
   }
 
-  // Navigation handlers
   document.querySelectorAll('.nav-link').forEach((btn) => {
     btn.addEventListener('click', () => switchView(btn.dataset.view));
   });
@@ -174,7 +150,6 @@
     promptEl.select();
   });
 
-  // Workload selector
   document.querySelectorAll('#workload-selector .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.workload = btn.dataset.workload;
@@ -184,7 +159,6 @@
     });
   });
 
-  // Scenario presets
   document.querySelectorAll('.preset-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const p = PRESETS[btn.dataset.preset];
@@ -199,90 +173,104 @@
     });
   });
 
-  // --- SVG 5-Hop Orbital & Sneakernet Topology ---
+  // --- Dual-Relay 6-Node Orbital & Sneakernet SVG Topology ---
   function renderTopologySvg(mesh) {
     const container = document.getElementById('topology-svg-container');
     if (!mesh || !mesh.nodes_list) return;
 
-    const coords = [
-      { x: 95, y: 185, short: 'Remote Phone', link: 'BLE / Wi-Fi Direct' },
-      { x: 265, y: 185, short: 'Courier Relay', link: 'Wi-Fi Direct / MANET' },
-      { x: 435, y: 185, short: 'Field Gateway', link: 'Ka-Band Uplink' },
-      { x: 605, y: 66, short: 'LEO Satellite', link: 'Ka-Band Downlink' },
-      { x: 775, y: 185, short: 'Ground GPU Farm', link: '' },
+    const coords = {
+      'remote-phone-01': { x: 88, y: 165, short: 'Remote Phone' },
+      'relay-phone-02': { x: 268, y: 108, short: 'Primary Relay' },
+      'relay-phone-03': { x: 268, y: 222, short: 'Backup Relay' },
+      'sat-gateway-01': { x: 452, y: 165, short: 'Linux Gateway' },
+      'leo-sat-bridge': { x: 625, y: 66, short: 'LEO Satellite' },
+      'ground-gpu-farm': { x: 782, y: 165, short: 'Hybrid GPU Farm' },
+    };
+
+    const byId = Object.fromEntries(mesh.nodes_list.map((n) => [n.node_id, n]));
+    const satUp = Boolean(mesh.satellite_link_up);
+
+    const edges = [
+      ['remote-phone-01', 'relay-phone-02', 'BLE / Wi-Fi Direct', false],
+      ['remote-phone-01', 'relay-phone-03', 'Alternate Relay', false],
+      ['relay-phone-02', 'sat-gateway-01', 'Wi-Fi MANET', false],
+      ['relay-phone-03', 'sat-gateway-01', 'Linux Mesh', false],
+      ['sat-gateway-01', 'leo-sat-bridge', 'Ka-Band Uplink', true],
+      ['leo-sat-bridge', 'ground-gpu-farm', 'Ka-Band Downlink', true],
     ];
 
-    const satUp = Boolean(mesh.satellite_link_up);
-    const nodes = mesh.nodes_list;
-
-    // Build link lines
     let linksSvg = '';
-    for (let i = 0; i < coords.length - 1; i++) {
-      const a = coords[i];
-      const b = coords[i + 1];
-      const isSatLink = i === 2 || i === 3;
-      const hasTraffic =
-        (nodes[i]?.pending_bundles || 0) > 0 || (nodes[i + 1]?.pending_bundles || 0) > 0;
-      const strokeColor = isSatLink
-        ? satUp
-          ? '#f59e0b'
-          : '#f87171'
-        : hasTraffic
-          ? '#f59e0b'
-          : '#2d3b54';
-      const dash = isSatLink ? '6 5' : hasTraffic ? 'none' : '3 4';
+    for (const [aId, bId, label, isSat] of edges) {
+      const a = coords[aId];
+      const b = coords[bId];
+      const nA = byId[aId];
+      const nB = byId[bId];
+      const bothOnline = Boolean(nA?.online && nB?.online);
+      const hasTraffic = (nA?.pending_bundles || 0) > 0 || (nB?.pending_bundles || 0) > 0;
+      const strokeColor = !bothOnline
+        ? '#3b242c'
+        : isSat
+          ? satUp
+            ? '#f59e0b'
+            : '#f87171'
+          : hasTraffic
+            ? '#f59e0b'
+            : '#2d3b54';
+      const dash = !bothOnline ? '2 6' : isSat ? '6 5' : hasTraffic ? 'none' : '3 4';
       const midX = (a.x + b.x) / 2;
-      const midY = (a.y + b.y) / 2 + (isSatLink ? -12 : -14);
+      const midY = (a.y + b.y) / 2 - 9;
 
       linksSvg += `
         <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"
-          stroke="${strokeColor}" stroke-width="${hasTraffic ? 2.5 : 1.5}"
+          stroke="${strokeColor}" stroke-width="${hasTraffic && bothOnline ? 2.4 : 1.5}"
           stroke-dasharray="${dash}" />
         <text x="${midX}" y="${midY}" text-anchor="middle"
-          fill="${isSatLink && !satUp ? '#f87171' : '#8d9cb4'}"
-          font-family="IBM Plex Mono, monospace" font-size="10">${esc(a.link)}</text>
+          fill="${!bothOnline ? '#7a4a55' : isSat && !satUp ? '#f87171' : '#8595ad'}"
+          font-family="IBM Plex Mono, monospace" font-size="9.5">${esc(label)}</text>
       `;
     }
 
-    // Subtle orbital arc behind LEO satellite
     const orbitArc = `
-      <path d="M 380 120 Q 605 16 830 120" fill="none" stroke="#1e283a" stroke-width="1" stroke-dasharray="3 5" />
-      <text x="605" y="24" text-anchor="middle" fill="${satUp ? '#34d399' : '#f87171'}"
-        font-family="IBM Plex Mono, monospace" font-size="10.5">
+      <path d="M 410 116 Q 625 14 840 116" fill="none" stroke="#1e283a" stroke-width="1" stroke-dasharray="3 5" />
+      <text x="625" y="24" text-anchor="middle" fill="${satUp ? '#34d399' : '#f87171'}"
+        font-family="IBM Plex Mono, monospace" font-size="10">
         LEO ORBIT 550 KM · ${satUp ? 'CONTACT WINDOW OPEN' : 'BLACKOUT (DTN HOLD)'}
       </text>
     `;
 
-    // Build node circles & labels
     let nodesSvg = '';
-    nodes.forEach((n, idx) => {
-      const c = coords[idx];
+    mesh.nodes_list.forEach((n, idx) => {
+      const c = coords[n.node_id];
+      if (!c) return;
       const selected = n.node_id === state.selectedNodeId;
       const hasPending = n.pending_bundles > 0;
       const hasFault = n.corrupted_bundles > 0;
-      const ringColor = hasFault
+      const ringColor = !n.online
         ? '#f87171'
-        : selected
-          ? '#f59e0b'
-          : hasPending
-            ? '#38bdf8'
-            : '#334460';
+        : hasFault
+          ? '#f87171'
+          : selected
+            ? '#f59e0b'
+            : hasPending
+              ? '#38bdf8'
+              : '#334460';
 
+      const centerLabel = !n.online ? 'OFF' : hasPending ? `${n.pending_bundles}Q` : `0${idx + 1}`;
       nodesSvg += `
         <g class="svg-node" data-node-id="${esc(n.node_id)}" style="cursor:pointer;">
-          <circle cx="${c.x}" cy="${c.y}" r="${selected ? 25 : 21}"
-            fill="#0e131d" stroke="${ringColor}" stroke-width="${selected ? 2.5 : 1.8}" />
+          <circle cx="${c.x}" cy="${c.y}" r="${selected ? 23 : 19}"
+            fill="${n.online ? '#0e131d' : '#1b1116'}" stroke="${ringColor}" stroke-width="${selected ? 2.5 : 1.7}" />
           <text x="${c.x}" y="${c.y + 4}" text-anchor="middle"
-            fill="${hasFault ? '#f87171' : hasPending ? '#f59e0b' : '#edf2f8'}"
-            font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600">
-            ${hasPending ? `${n.pending_bundles}Q` : `0${idx + 1}`}
+            fill="${!n.online || hasFault ? '#f87171' : hasPending ? '#f59e0b' : '#edf2f8'}"
+            font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">
+            ${centerLabel}
           </text>
-          <text x="${c.x}" y="${c.y + 42}" text-anchor="middle"
-            fill="#edf2f8" font-family="IBM Plex Sans, sans-serif" font-size="11.5" font-weight="600">
+          <text x="${c.x}" y="${c.y + 36}" text-anchor="middle"
+            fill="${n.online ? '#edf2f8' : '#9c6b74'}" font-family="IBM Plex Sans, sans-serif" font-size="11" font-weight="600">
             ${esc(c.short)}
           </text>
-          <text x="${c.x}" y="${c.y + 56}" text-anchor="middle"
-            fill="#8190a8" font-family="IBM Plex Mono, monospace" font-size="9.5">
+          <text x="${c.x}" y="${c.y + 49}" text-anchor="middle"
+            fill="#8190a8" font-family="IBM Plex Mono, monospace" font-size="9">
             ${esc(n.node_id)}
           </text>
         </g>
@@ -290,13 +278,13 @@
     });
 
     container.innerHTML = `
-      <svg viewBox="0 0 870 258" role="img" aria-label="Five-hop Sneakernet and LEO Satellite Topology">
+      <svg viewBox="0 0 870 282" role="img" aria-label="Dual-Relay Sneakernet and LEO Satellite Topology">
         <defs>
           <pattern id="grid-bg" width="32" height="32" patternUnits="userSpaceOnUse">
             <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#111826" stroke-width="1" />
           </pattern>
         </defs>
-        <rect width="870" height="258" fill="url(#grid-bg)" />
+        <rect width="870" height="282" fill="url(#grid-bg)" />
         ${orbitArc}
         ${linksSvg}
         ${nodesSvg}
@@ -314,15 +302,16 @@
   function renderMissionKpis(mesh) {
     const kpiEl = document.getElementById('mission-kpis');
     if (!mesh) return;
+    const onlineNodes = mesh.nodes_list.filter((n) => n.online).length;
     const totalPending = mesh.nodes_list.reduce((s, n) => s + n.pending_bundles, 0);
     const totalFaults = mesh.nodes_list.reduce((s, n) => s + n.corrupted_bundles, 0);
     const deliveredJobs = (mesh.nodes.user.jobs || []).filter((j) => j.state === 'DELIVERED').length;
 
     kpiEl.innerHTML = `
       <div class="kpi-cell">
-        <div class="kpi-label">Mesh Hops Active</div>
-        <div class="kpi-value">${mesh.nodes_list.length}<span class="kpi-unit">nodes</span></div>
-        <div class="kpi-sub">Tick ${mesh.ticks}</div>
+        <div class="kpi-label">Mesh Nodes Online</div>
+        <div class="kpi-value">${onlineNodes}/${mesh.nodes_list.length}<span class="kpi-unit">nodes</span></div>
+        <div class="kpi-sub">Dual-relay failover · Tick ${mesh.ticks}</div>
       </div>
       <div class="kpi-cell">
         <div class="kpi-label">LEO Space Bridge</div>
@@ -355,7 +344,8 @@
     }
     const m = job.metadata || {};
     const ratio = m.compression_ratio ? `${m.compression_ratio}x compression` : 'PNG compressed';
-    meta.textContent = `${job.job_id} · ${job.state} · ${ratio}`;
+    const tierInfo = m.assigned_worker ? `${m.assigned_worker} (${m.worker_tier || 'gpu'})` : 'Ground GPU';
+    meta.textContent = `${job.job_id} · ${tierInfo} · ${ratio}`;
     box.innerHTML = `
       <img src="${esc(job.result_path)}?t=${Date.now()}" alt="Delivered render for ${esc(job.job_id)}" referrerpolicy="no-referrer" />
       <div class="meta-line mono">
@@ -382,12 +372,16 @@
     strip.innerHTML = mesh.nodes_list
       .map((n) => {
         const selected = n.node_id === state.selectedNodeId;
-        const faultLabel = n.corrupted_bundles > 0 ? ` · <span class="state-err">${n.corrupted_bundles} fault</span>` : '';
+        const statusTag = !n.online
+          ? '<span class="state-err">Offline</span>'
+          : n.corrupted_bundles > 0
+            ? `<span class="state-err">${n.corrupted_bundles} fault</span>`
+            : `Q:${n.pending_bundles} · T:${n.total_bundles}`;
         return `
           <button type="button" class="node-strip-item ${selected ? 'selected' : ''}" data-node-id="${esc(n.node_id)}">
             <div class="node-strip-name">${esc(n.node_id)}</div>
             <div class="node-strip-role">${esc(n.profile.label)}</div>
-            <div class="node-strip-stat">Queue ${n.pending_bundles} · Total ${n.total_bundles}${faultLabel}</div>
+            <div class="node-strip-stat">${statusTag}</div>
           </button>
         `;
       })
@@ -406,14 +400,16 @@
       document.getElementById('selected-node-detail').innerHTML = `
         <strong>${esc(selectedNode.profile.label)}</strong>
         <span class="meta-sep">·</span>
-        <span>${esc(selectedNode.profile.location)}</span>
+        <span class="${selectedNode.online ? 'state-ok' : 'state-err'}">${selectedNode.online ? '● Online' : '✖ Offline'}</span>
         <span class="meta-sep">·</span>
-        <span>${esc(selectedNode.profile.transport)}</span>
+        <span>${esc(selectedNode.profile.location)}</span>
         <span class="meta-sep">·</span>
         <span class="mono">Ed25519 ${esc(selectedNode.fingerprint)}</span>
         <span class="meta-sep">·</span>
         <span class="mono">Battery ${selectedNode.profile.battery_pct}%</span>
       `;
+      const toggleBtn = document.getElementById('btn-toggle-node-online');
+      toggleBtn.textContent = selectedNode.online ? `Take ${selectedNode.node_id} Offline` : `Bring ${selectedNode.node_id} Online`;
     }
 
     document.getElementById('mesh-trace').textContent = (mesh.history || []).join('\n');
@@ -432,7 +428,17 @@
     if (state.view === 'security') renderSecurityView();
   }
 
-  // Mission Control actions
+  document.getElementById('btn-toggle-node-online').addEventListener('click', async () => {
+    if (!state.selectedNodeId) return;
+    const res = await fetch(`/api/v1/mesh/node/${encodeURIComponent(state.selectedNodeId)}/toggle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    state.mesh = await res.json();
+    renderMeshView();
+  });
+
   document.getElementById('mesh-sat-gate').addEventListener('change', async (e) => {
     const res = await fetch('/api/v1/mesh/config', {
       method: 'POST',
@@ -503,7 +509,7 @@
   function renderSatTimeline(sat) {
     const el = document.getElementById('sat-timeline-svg');
     const now = Date.now() / 1000;
-    const horizonSec = 1800; // 30-minute timeline
+    const horizonSec = 1800;
     const windows = sat.contact_windows || [];
 
     let bars = '';
@@ -591,7 +597,6 @@
     document.getElementById('sat-down').value = s.downlink_kbps;
     document.getElementById('sat-always').value = String(s.always_on);
     document.getElementById('sat-rates-meta').textContent = `${s.uplink_kbps} kbps up · ${s.downlink_kbps} kbps down`;
-
     renderSatTimeline(s);
 
     document.getElementById('sat-events').textContent = s.recent_events.length
@@ -668,40 +673,79 @@
   document.getElementById('btn-sat-send-up').addEventListener('click', () => transmitSat('up'));
   document.getElementById('btn-sat-send-down').addEventListener('click', () => transmitSat('down'));
 
-  // --- VIEW 3: GROUND GPU RENDER FARM ---
+  // --- VIEW 3: HYBRID OWN + CLOUD GPU RENDER FARM ---
+  async function setWorkerState(workerId, status) {
+    await fetch(`/api/v1/farm/worker/${encodeURIComponent(workerId)}/state`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    loadCluster();
+  }
+
   async function loadCluster() {
     const res = await fetch('/api/v1/farm/cluster');
     const data = await res.json();
     state.cluster = data;
-    document.getElementById('gpu-cluster-cards').innerHTML = data.workers
+
+    document.getElementById('policy-prefer-own').value = String(Boolean(data.policy.prefer_own_gpu));
+    document.getElementById('policy-cloud-spill').value = String(Boolean(data.policy.allow_cloud_spillover));
+    document.getElementById('policy-max-cost').value = data.policy.max_cloud_cost_per_job_usd;
+    document.getElementById('farm-spend-meta').textContent = `${data.own_count} own · ${data.cloud_count} cloud · ${data.total_vram_gb} GB VRAM · Cloud spend $${data.total_cloud_cost_usd.toFixed(3)}`;
+
+    const cardsEl = document.getElementById('gpu-cluster-cards');
+    cardsEl.innerHTML = data.workers
       .map(
         (w) => `
-        <div class="panel">
-          <div class="panel-header" style="margin-bottom:10px;padding-bottom:8px;">
-            <h3 class="panel-title" style="font-size:0.9rem;">${esc(w.gpu_model)}</h3>
-            <span class="mono ${w.status === 'idle' ? 'state-ok' : 'state-warn'}" style="font-size:0.74rem;">
-              ${w.status === 'idle' ? '● Ready' : '▲ Rendering'}
-            </span>
+        <div class="stage-item" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;">
+              <strong class="mono" style="font-size:0.8rem;">${esc(w.worker_id)}</strong>
+              <span class="mono ${stateToneClass(w.status)}" style="font-size:0.74rem;">${esc(w.status.toUpperCase())}</span>
+            </div>
+            <div style="font-size:0.84rem;font-weight:600;margin-top:2px;">${esc(w.gpu_model)}</div>
+            <div class="meta-line mono" style="margin-top:4px;font-size:0.72rem;">
+              <span>${w.tier === 'own' ? 'Own Server' : 'Cloud GPU'}</span>
+              <span class="meta-sep">·</span>
+              <span>${w.vram_gb} GB</span>
+              <span class="meta-sep">·</span>
+              <span>$${w.hourly_cost_usd.toFixed(2)}/hr</span>
+            </div>
+            <div class="meta-line mono" style="margin-top:4px;font-size:0.72rem;">
+              <span>Jobs ${w.jobs_completed}</span>
+              <span class="meta-sep">·</span>
+              <span>Load ${w.utilization_pct}%</span>
+              <span class="meta-sep">·</span>
+              <span>$${w.total_cost_usd.toFixed(3)}</span>
+            </div>
           </div>
-          <div class="meta-line mono">
-            <span>${esc(w.worker_id)}</span>
-            <span class="meta-sep">·</span>
-            <span>${w.vram_gb} GB VRAM</span>
-            <span class="meta-sep">·</span>
-            <span>${w.cuda_cores.toLocaleString()} CUDA</span>
-          </div>
-          <div class="meta-line mono" style="margin-top:8px;">
-            <span>Completed: ${w.jobs_completed}</span>
-            <span class="meta-sep">·</span>
-            <span>Load: ${w.utilization_pct}%</span>
-            <span class="meta-sep">·</span>
-            <span>Temp: ${w.temp_c}°C</span>
+          <div class="btn-group">
+            <button class="preset-btn worker-state-btn" data-worker="${esc(w.worker_id)}" data-state="idle">Idle</button>
+            <button class="preset-btn worker-state-btn" data-worker="${esc(w.worker_id)}" data-state="busy">Busy</button>
+            <button class="preset-btn worker-state-btn" data-worker="${esc(w.worker_id)}" data-state="offline">Offline</button>
           </div>
         </div>
       `
       )
       .join('');
+
+    cardsEl.querySelectorAll('.worker-state-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setWorkerState(btn.dataset.worker, btn.dataset.state));
+    });
   }
+
+  document.getElementById('btn-policy-save').addEventListener('click', async () => {
+    await fetch('/api/v1/farm/policy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prefer_own_gpu: document.getElementById('policy-prefer-own').value === 'true',
+        allow_cloud_spillover: document.getElementById('policy-cloud-spill').value === 'true',
+        max_cloud_cost_per_job_usd: Number(document.getElementById('policy-max-cost').value),
+      }),
+    });
+    loadCluster();
+  });
 
   function inspectJobInFarm(job) {
     document.getElementById('api-manifest-meta').textContent = `${job.job_id} · ${job.job_type} · ${job.state}`;
@@ -715,7 +759,7 @@
       box.innerHTML = `
         <img src="${esc(job.result_path)}?t=${Date.now()}" alt="Render output ${esc(job.job_id)}" referrerpolicy="no-referrer" />
         <div class="meta-line mono">
-          <span>${esc(job.job_id)}</span>
+          <span>${esc(job.metadata?.assigned_worker || 'farm')}</span>
           <span class="meta-sep">·</span>
           <span>${formatBytes(job.metadata?.result_bytes)}</span>
           <span class="meta-sep">·</span>
@@ -723,7 +767,7 @@
         </div>
       `;
     } else {
-      box.innerHTML = '<span style="color:var(--text-muted);font-size:0.84rem;">Job not yet rendered.</span>';
+      box.innerHTML = `<span class="state-err" style="font-size:0.84rem;">${esc(job.error || 'Job not yet rendered.')}</span>`;
     }
   }
 
@@ -745,15 +789,18 @@
     tbody.innerHTML = filtered
       .map((j) => {
         const ratio = j.metadata?.compression_ratio ? `${j.metadata.compression_ratio}x` : '—';
+        const worker = j.metadata?.assigned_worker
+          ? `${j.metadata.assigned_worker} (${j.metadata.worker_tier || 'gpu'})`
+          : j.source_node;
         return `
           <tr class="clickable" data-job-id="${esc(j.job_id)}">
             <td class="mono">${esc(j.job_id)}</td>
             <td class="mono">${esc(j.job_type)}</td>
-            <td class="mono">${esc(j.source_node)}</td>
+            <td class="mono">${esc(worker)}</td>
             <td class="mono ${stateToneClass(j.state)}">${esc(j.state)}</td>
             <td class="mono">${j.width}×${j.height}</td>
             <td class="mono">${esc(ratio)}</td>
-            <td>${esc(j.prompt.slice(0, 56))}${j.prompt.length > 56 ? '…' : ''}</td>
+            <td>${esc(j.prompt.slice(0, 52))}${j.prompt.length > 52 ? '…' : ''}</td>
           </tr>
         `;
       })
@@ -790,10 +837,12 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         job_type: document.getElementById('api-workload').value,
-        prompt: document.getElementById('api-prompt').value,
-        width: Number(document.getElementById('api-width').value),
-        height: Number(document.getElementById('api-height').value),
         priority: document.getElementById('api-priority').value,
+        input: {
+          prompt: document.getElementById('api-prompt').value,
+          width: Number(document.getElementById('api-width').value),
+          height: Number(document.getElementById('api-height').value),
+        },
       }),
     });
     const job = await res.json();
@@ -807,7 +856,34 @@
     document.getElementById('api-response').textContent = JSON.stringify(await res.json(), null, 2);
   });
 
-  // --- VIEW 4: SECURITY, CHUNKING & FAULT INJECTION LAB ---
+  // --- VIEW 4: SECURITY, FAULT INJECTION & 10-TARGET QA SUITE ---
+  document.getElementById('btn-run-qa').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-run-qa');
+    btn.disabled = true;
+    document.getElementById('qa-summary-meta').textContent = 'Running 10 acceptance tests...';
+    try {
+      const res = await fetch('/api/v1/tests/acceptance', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('qa-summary-meta').innerHTML = `<span class="${data.all_passed ? 'state-ok' : 'state-err'}">${data.passed}/${data.total} targets passed</span>`;
+      document.getElementById('qa-results-body').innerHTML = data.results
+        .map(
+          (r) => `
+          <tr>
+            <td class="mono">${String(r.id).padStart(2, '0')}</td>
+            <td style="font-weight:500;">${esc(r.name)}</td>
+            <td class="mono" style="color:var(--text-secondary);">${esc(r.target)}</td>
+            <td class="mono ${r.passed ? 'state-ok' : 'state-err'}">${r.passed ? '● PASS' : '✖ FAIL'}</td>
+            <td class="mono">${r.ms} ms</td>
+            <td class="mono" style="font-size:0.78rem;color:var(--text-secondary);">${esc(r.detail)}</td>
+          </tr>
+        `
+        )
+        .join('');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   function collectMeshBundles() {
     if (!state.mesh) return [];
     const map = new Map();
@@ -950,14 +1026,26 @@
     renderSecurityView();
   });
 
-  // --- VIEW 5: ARCHITECTURE & BLUEPRINT ---
+  // --- VIEW 5: MASTER BLUEPRINT ---
   function initArchitectureBlueprint() {
-    document.getElementById('stages-grid').innerHTML = STAGES_14.map(
+    document.getElementById('layers-grid').innerHTML = LAYERS_8.map(
       ([num, title, desc]) => `
         <div class="stage-item">
-          <div class="stage-num">Stage ${num}</div>
+          <div class="stage-num">${esc(num)}</div>
           <div class="stage-name">${esc(title)}</div>
           <div class="stage-desc">${esc(desc)}</div>
+        </div>
+      `
+    ).join('');
+
+    document.getElementById('hardware-grid').innerHTML = HARDWARE_STAGES.map(
+      (h) => `
+        <div class="stage-item">
+          <div class="stage-num">${esc(h.stage)}</div>
+          <div class="stage-desc" style="margin-bottom:8px;">${esc(h.subtitle)}</div>
+          <ul style="margin:0;padding-left:18px;font-size:0.8rem;color:var(--text-primary);line-height:1.55;">
+            ${h.items.map((it) => `<li>${esc(it)}</li>`).join('')}
+          </ul>
         </div>
       `
     ).join('');
@@ -966,23 +1054,32 @@
       ([dept, scope]) => `<tr><td style="font-weight:600;white-space:nowrap;">${esc(dept)}</td><td>${esc(scope)}</td></tr>`
     ).join('');
 
-    function renderPhase(phaseNum) {
-      const p = ROADMAP_PHASES[phaseNum];
-      document.querySelectorAll('#roadmap-tabs .seg-btn').forEach((b) => {
-        b.classList.toggle('active', Number(b.dataset.phase) === Number(phaseNum));
+    const tabsEl = document.getElementById('milestone-tabs');
+    tabsEl.innerHTML = MILESTONES_10.map(
+      (m, idx) => `<button class="seg-btn ${idx === 0 ? 'active' : ''}" data-ms="${m.id}">M${m.id}</button>`
+    ).join('');
+
+    function renderMilestone(id) {
+      const m = MILESTONES_10.find((x) => x.id === Number(id)) || MILESTONES_10[0];
+      tabsEl.querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.ms) === m.id);
       });
-      document.getElementById('roadmap-detail').innerHTML = `
-        <div style="margin-bottom:10px;">
-          <strong style="font-size:0.98rem;">${esc(p.title)}</strong>
-          <div style="color:var(--text-secondary);font-size:0.86rem;margin-top:3px;">${esc(p.focus)}</div>
+      document.getElementById('milestone-detail').innerHTML = `
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:0.98rem;">Milestone ${m.id}: ${esc(m.title)}</strong>
+          <div class="meta-line" style="margin-top:4px;">
+            <span class="mono" style="color:var(--accent);">${esc(m.weeks)}</span>
+            <span class="meta-sep">·</span>
+            <span>Deliverable: ${esc(m.deliverable)}</span>
+          </div>
         </div>
         <div class="stage-grid">
-          ${p.deliverables
+          ${m.tasks
             .map(
-              (d, idx) => `
+              (t, idx) => `
               <div class="stage-item">
-                <div class="stage-num">Milestone ${phaseNum}.${idx + 1}</div>
-                <div class="stage-desc" style="color:var(--text-primary);margin-top:4px;">${esc(d)}</div>
+                <div class="stage-num">Task ${m.id}.${idx + 1}</div>
+                <div class="stage-desc" style="color:var(--text-primary);margin-top:4px;">${esc(t)}</div>
               </div>
             `
             )
@@ -991,13 +1088,12 @@
       `;
     }
 
-    document.querySelectorAll('#roadmap-tabs .seg-btn').forEach((btn) => {
-      btn.addEventListener('click', () => renderPhase(btn.dataset.phase));
+    tabsEl.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => renderMilestone(btn.dataset.ms));
     });
-    renderPhase(1);
+    renderMilestone(1);
   }
 
-  // Boot
   initArchitectureBlueprint();
   loadMesh();
 })();

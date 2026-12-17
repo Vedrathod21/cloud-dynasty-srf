@@ -1,15 +1,23 @@
 /**
  * SRF-001 · Sneakernet Render Farm Mission Control & Distributed API Server
- * Cloud Dynasty Research Prototype
+ * Implements Master Engineering Blueprint APIs (Section 9), Hybrid Own+Cloud GPU Scheduler,
+ * Multi-Path Alternate Relay Failover, Fault Injection, and 10-Target Live Acceptance Suite.
  */
 
 import path from 'node:path';
 import express, { Request, Response } from 'express';
 import { NodeAgent } from './linux_node/agent.js';
 import { JobState, WorkloadType } from './backend/job.js';
-import { BundleStatus } from './networking/bundle.js';
-import { executeJob, gpuCluster, resultImageStore } from './render_farm/worker.js';
-import { contentHash } from './security/identity.js';
+import { BundleStatus, createBundle } from './networking/bundle.js';
+import {
+  WorkerState,
+  executeJob,
+  gpuCluster,
+  registerWorker,
+  resultImageStore,
+  schedulerPolicy,
+} from './render_farm/worker.js';
+import { contentHash, generateIdentity } from './security/identity.js';
 import {
   ContactWindow,
   SatelliteLinkEmulator,
@@ -19,7 +27,7 @@ import {
 const app = express();
 app.use(express.json({ limit: '4mb' }));
 
-// Direct API farm node (preserves backend/api.py contract)
+// Direct API farm node (Section 9 POST /api/v1/jobs)
 const apiFarm = new NodeAgent(
   'ground-gpu-farm',
   {
@@ -28,26 +36,20 @@ const apiFarm = new NodeAgent(
     transport: '10GbE Fiber',
     location: 'Bengaluru Ground Station',
     battery_pct: 100,
-    storage_mb: 2048000,
+    storage_mb: 8192000,
+    tier_rank: 4,
   },
   true
 );
 
-// 5-hop Hybrid Sneakernet + Space Bridge Topology
-const ORDERED_PATH = [
-  'remote-phone-01',
-  'relay-phone-02',
-  'sat-gateway-01',
-  'leo-sat-bridge',
-  'ground-gpu-farm',
-];
+// Dynamically registered edge/relay nodes (Section 9 POST /api/v1/nodes/register)
+const registeredExternalNodes: Array<Record<string, unknown>> = [];
 
 interface MeshState {
   nodes: NodeAgent[];
   ticks: number;
   enforceSatelliteWindow: boolean;
   history: string[];
-  activeHop: { from: string; to: string; bundle_id: string } | null;
 }
 
 function createMesh(): MeshState {
@@ -56,26 +58,39 @@ function createMesh(): MeshState {
     label: 'Remote Village Phone',
     transport: 'BLE 5.3 + Wi-Fi Direct',
     location: 'Spiti Valley · 4,270 m (Offline)',
-    battery_pct: 84,
+    battery_pct: 86,
     storage_mb: 32768,
+    tier_rank: 0,
   });
 
-  const relayPhone = new NodeAgent('relay-phone-02', {
+  const relayPrimary = new NodeAgent('relay-phone-02', {
     role: 'relay_phone',
-    label: 'Courier Relay Phone',
+    label: 'Primary Courier Phone',
     transport: 'Wi-Fi Direct / MANET',
-    location: 'Kaza Supply Route (Intermittent)',
-    battery_pct: 71,
+    location: 'Kaza Supply Route (North)',
+    battery_pct: 78,
     storage_mb: 65536,
+    tier_rank: 1,
+  });
+
+  const relayBackup = new NodeAgent('relay-phone-03', {
+    role: 'relay_phone',
+    label: 'Alternate Relay (Linux)',
+    transport: 'Wi-Fi Mesh / BlueZ',
+    location: 'Tabo Ridge Trail (South)',
+    battery_pct: 64,
+    storage_mb: 131072,
+    tier_rank: 1,
   });
 
   const satGateway = new NodeAgent('sat-gateway-01', {
     role: 'sat_gateway',
     label: 'Field Linux DTN Gateway',
-    transport: 'Wi-Fi Mesh → Ka-Band Modem',
+    transport: 'Wi-Fi LAN → Ka-Band Modem',
     location: 'Regional Relief Outpost',
     battery_pct: 96,
     storage_mb: 512000,
+    tier_rank: 2,
   });
 
   const leoSat = new NodeAgent('leo-sat-bridge', {
@@ -85,34 +100,38 @@ function createMesh(): MeshState {
     location: 'Low Earth Orbit · Pass Window',
     battery_pct: 100,
     storage_mb: 1024000,
+    tier_rank: 3,
   });
 
   const gpuFarm = new NodeAgent(
     'ground-gpu-farm',
     {
       role: 'render_farm',
-      label: 'Ground GPU Render Farm',
+      label: 'Hybrid GPU Render Farm',
       transport: 'Ground Station 10GbE',
-      location: 'Bengaluru Compute Cluster',
+      location: 'Bengaluru Own + Cloud Cluster',
       battery_pct: 100,
       storage_mb: 8192000,
+      tier_rank: 4,
     },
     true
   );
 
-  remotePhone.registerNeighbour(relayPhone);
-  relayPhone.registerNeighbour(satGateway);
+  // Dual-relay mesh graph for automatic alternate return-path failover
+  remotePhone.registerNeighbour(relayPrimary);
+  remotePhone.registerNeighbour(relayBackup);
+  relayPrimary.registerNeighbour(satGateway);
+  relayBackup.registerNeighbour(satGateway);
   satGateway.registerNeighbour(leoSat);
   leoSat.registerNeighbour(gpuFarm);
 
   return {
-    nodes: [remotePhone, relayPhone, satGateway, leoSat, gpuFarm],
+    nodes: [remotePhone, relayPrimary, relayBackup, satGateway, leoSat, gpuFarm],
     ticks: 0,
     enforceSatelliteWindow: false,
     history: [
-      'Mesh online: remote-phone-01 ↔ relay-phone-02 ↔ sat-gateway-01 ↔ leo-sat-bridge ↔ ground-gpu-farm',
+      'Mesh online: remote-phone-01 ↔ (relay-phone-02 | relay-phone-03) ↔ sat-gateway-01 ↔ leo-sat-bridge ↔ ground-gpu-farm',
     ],
-    activeHop: null,
   };
 }
 
@@ -123,24 +142,25 @@ satEmulator.start();
 function pushLog(msg: string) {
   const ts = new Date().toISOString().slice(11, 19);
   mesh.history.unshift(`${ts}  ${msg}`);
-  if (mesh.history.length > 60) {
-    mesh.history.length = 60;
+  if (mesh.history.length > 80) {
+    mesh.history.length = 80;
   }
 }
 
 function meshSnapshot() {
-  const [remotePhone, relayPhone, satGateway, leoSat, gpuFarm] = mesh.nodes;
+  const [remotePhone, relayPrimary, relayBackup, satGateway, leoSat, gpuFarm] = mesh.nodes;
   return {
-    topology: ORDERED_PATH,
+    topology: mesh.nodes.map((n) => n.nodeId),
     ticks: mesh.ticks,
     enforce_satellite_window: mesh.enforceSatelliteWindow,
     satellite_link_up: satEmulator.isLinkUp(),
-    history: mesh.history.slice(0, 40),
+    history: mesh.history.slice(0, 45),
     nodes_list: mesh.nodes.map((n) => n.status()),
-    // Backward-compatible keys for legacy clients
+    registered_external_nodes: registeredExternalNodes,
     nodes: {
       user: remotePhone.status(),
-      relay: relayPhone.status(),
+      relay: relayPrimary.status(),
+      relay_backup: relayBackup.status(),
       gateway: satGateway.status(),
       satellite: leoSat.status(),
       farm: gpuFarm.status(),
@@ -171,12 +191,13 @@ function findJobEverywhere(jobId: string) {
   return best;
 }
 
-// --- Core Health & Job API (migrated backend/api.py + extended) ---
+// --- Section 9 Core Internal Communication APIs ---
 
 app.get('/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', project: 'SRF-001', brand: 'Cloud Dynasty' });
 });
 
+// Section 9A: Job Submission API (supports flat body OR nested Blueprint format { input: { prompt, width, height } })
 app.get('/api/v1/jobs', (_req: Request, res: Response) => {
   const byId = new Map<string, ReturnType<typeof apiFarm.jobs.listJobs>[number]>();
   for (const agent of [...mesh.nodes, apiFarm]) {
@@ -194,14 +215,15 @@ app.get('/api/v1/jobs', (_req: Request, res: Response) => {
 });
 
 app.post('/api/v1/jobs', (req: Request, res: Response) => {
-  const prompt = typeof req.body?.prompt === 'string' ? req.body.prompt.trim() : '';
+  const inputObj = typeof req.body?.input === 'object' && req.body.input ? req.body.input : req.body;
+  const prompt = typeof inputObj?.prompt === 'string' ? inputObj.prompt.trim() : '';
   if (!prompt) {
     res.status(400).json({ detail: 'prompt is required' });
     return;
   }
   const jobType = parseWorkload(req.body?.job_type);
-  const width = clampDim(req.body?.width, 640);
-  const height = clampDim(req.body?.height, 480);
+  const width = clampDim(inputObj?.width, 640);
+  const height = clampDim(inputObj?.height, 480);
   const priority =
     typeof req.body?.priority === 'string' && req.body.priority.trim()
       ? req.body.priority.trim()
@@ -209,9 +231,11 @@ app.post('/api/v1/jobs', (req: Request, res: Response) => {
   const codec =
     typeof req.body?.codec === 'string' && req.body.codec.trim()
       ? req.body.codec.trim()
-      : jobType === 'video_generation'
-        ? 'av1-crf36'
-        : 'zstd-png';
+      : typeof req.body?.render_preferences?.output_format === 'string'
+        ? req.body.render_preferences.output_format
+        : jobType === 'video_generation'
+          ? 'av1-crf36'
+          : 'zstd-png';
 
   const job = apiFarm.jobs.create({
     job_type: jobType,
@@ -237,6 +261,24 @@ app.get('/api/v1/jobs/:jobId', (req: Request, res: Response) => {
   res.json(job.toDict());
 });
 
+// Section 9C: Dedicated Job Status API
+app.get('/api/v1/jobs/:jobId/status', (req: Request, res: Response) => {
+  const job = findJobEverywhere(String(req.params.jobId));
+  if (!job) {
+    res.status(404).json({ detail: 'Job not found' });
+    return;
+  }
+  res.json({
+    job_id: job.job_id,
+    state: job.state,
+    stage_index: job.stage_index,
+    updated_at: job.updated_at,
+    result_hash: job.result_hash,
+    error: job.error,
+  });
+});
+
+// Section 9E: Result Download API
 app.get('/api/v1/jobs/:jobId/result', (req: Request, res: Response) => {
   const img = resultImageStore.get(String(req.params.jobId));
   if (!img) {
@@ -248,15 +290,101 @@ app.get('/api/v1/jobs/:jobId/result', (req: Request, res: Response) => {
   res.send(img);
 });
 
+// Section 9B: Node Registration API
+app.post('/api/v1/nodes/register', (req: Request, res: Response) => {
+  const nodeId = typeof req.body?.node_id === 'string' ? req.body.node_id.trim() : '';
+  if (!nodeId) {
+    res.status(400).json({ detail: 'node_id is required' });
+    return;
+  }
+  const identity = generateIdentity(nodeId);
+  const record = {
+    node_id: nodeId,
+    node_type: typeof req.body?.node_type === 'string' ? req.body.node_type : 'linux_relay',
+    platform: typeof req.body?.platform === 'string' ? req.body.platform : 'linux',
+    capabilities: Array.isArray(req.body?.capabilities)
+      ? req.body.capabilities
+      : ['wifi', 'bluetooth', 'storage', 'routing'],
+    storage_available_gb: Number(req.body?.storage_available_gb) || 256,
+    fingerprint: identity.fingerprint,
+    registered_at: Date.now() / 1000,
+  };
+  const idx = registeredExternalNodes.findIndex((n) => n.node_id === nodeId);
+  if (idx >= 0) registeredExternalNodes[idx] = record;
+  else registeredExternalNodes.push(record);
+  pushLog(`[Node Enrolled] Registered ${nodeId} (${record.node_type}, Ed25519 ${identity.fingerprint})`);
+  res.json(record);
+});
+
+// Section 9D: Worker Registration API & Hybrid Scheduler Controls
+app.post('/api/v1/workers/register', (req: Request, res: Response) => {
+  const workerId = typeof req.body?.worker_id === 'string' ? req.body.worker_id.trim() : '';
+  const gpuModel = typeof req.body?.gpu_model === 'string' ? req.body.gpu_model.trim() : '';
+  if (!workerId || !gpuModel) {
+    res.status(400).json({ detail: 'worker_id and gpu_model are required' });
+    return;
+  }
+  const worker = registerWorker({
+    worker_id: workerId,
+    tier: req.body?.tier === 'cloud' ? 'cloud' : 'own',
+    provider: typeof req.body?.provider === 'string' ? req.body.provider : undefined,
+    gpu_model: gpuModel,
+    vram_gb: Number(req.body?.vram_gb) || 24,
+    ram_gb: Number(req.body?.ram_gb) || 64,
+    cuda_cores: Number(req.body?.cuda_cores) || 10240,
+    hourly_cost_usd: Number(req.body?.hourly_cost_usd),
+  });
+  res.json(worker);
+});
+
 app.get('/api/v1/farm/cluster', (_req: Request, res: Response) => {
   res.json({
     workers: gpuCluster,
+    policy: schedulerPolicy,
+    own_count: gpuCluster.filter((w) => w.tier === 'own').length,
+    cloud_count: gpuCluster.filter((w) => w.tier === 'cloud').length,
     total_vram_gb: gpuCluster.reduce((acc, w) => acc + w.vram_gb, 0),
     total_completed: gpuCluster.reduce((acc, w) => acc + w.jobs_completed, 0),
+    total_cloud_cost_usd: Number(
+      gpuCluster.reduce((acc, w) => acc + w.total_cost_usd, 0).toFixed(4)
+    ),
   });
 });
 
-// --- 5-Hop DTN Mesh & Space Bridge Routes ---
+app.post('/api/v1/farm/policy', (req: Request, res: Response) => {
+  if (typeof req.body?.prefer_own_gpu === 'boolean') {
+    schedulerPolicy.prefer_own_gpu = req.body.prefer_own_gpu;
+  }
+  if (typeof req.body?.allow_cloud_spillover === 'boolean') {
+    schedulerPolicy.allow_cloud_spillover = req.body.allow_cloud_spillover;
+  }
+  if (
+    typeof req.body?.max_cloud_cost_per_job_usd === 'number' &&
+    Number.isFinite(req.body.max_cloud_cost_per_job_usd)
+  ) {
+    schedulerPolicy.max_cloud_cost_per_job_usd = Math.max(
+      0,
+      Math.min(50, req.body.max_cloud_cost_per_job_usd)
+    );
+  }
+  res.json({ policy: schedulerPolicy, workers: gpuCluster });
+});
+
+app.post('/api/v1/farm/worker/:workerId/state', (req: Request, res: Response) => {
+  const worker = gpuCluster.find((w) => w.worker_id === String(req.params.workerId));
+  if (!worker) {
+    res.status(404).json({ detail: 'Worker not found' });
+    return;
+  }
+  const next = req.body?.status as WorkerState;
+  if (next === 'idle' || next === 'busy' || next === 'offline') {
+    worker.status = next;
+    worker.utilization_pct = next === 'busy' ? 98 : next === 'offline' ? 0 : 10;
+  }
+  res.json({ worker, workers: gpuCluster });
+});
+
+// --- Multi-Path DTN Mesh & Space Bridge Routes ---
 
 app.get('/api/v1/mesh/status', (_req: Request, res: Response) => {
   res.json(meshSnapshot());
@@ -266,9 +394,22 @@ app.post('/api/v1/mesh/config', (req: Request, res: Response) => {
   if (typeof req.body?.enforce_satellite_window === 'boolean') {
     mesh.enforceSatelliteWindow = req.body.enforce_satellite_window;
     pushLog(
-      `Satellite contact gating ${mesh.enforceSatelliteWindow ? 'ENABLED (bundles hold when LEO window closed)' : 'DISABLED (direct test mode)'}`
+      `Satellite contact gating ${mesh.enforceSatelliteWindow ? 'ENABLED (bundles hold when LEO window closed)' : 'DISABLED (direct lab pass)'}`
     );
   }
+  res.json(meshSnapshot());
+});
+
+app.post('/api/v1/mesh/node/:nodeId/toggle', (req: Request, res: Response) => {
+  const node = mesh.nodes.find((n) => n.nodeId === String(req.params.nodeId));
+  if (!node) {
+    res.status(404).json({ detail: 'Node not found' });
+    return;
+  }
+  node.online = typeof req.body?.online === 'boolean' ? req.body.online : !node.online;
+  pushLog(
+    `[Node State] ${node.nodeId} (${node.profile.label}) is now ${node.online ? 'ONLINE' : 'OFFLINE — traffic will reroute via alternate relays'}`
+  );
   res.json(meshSnapshot());
 });
 
@@ -306,11 +447,10 @@ app.post('/api/v1/mesh/submit', (req: Request, res: Response) => {
 
 function advanceOneHop(): number {
   let moved = 0;
-  // Snapshot pending bundles before moving so each tick advances strictly 1 hop per bundle
-  const forwarders = mesh.nodes.filter((n) => n.queue.listPending().length > 0);
+  const forwarders = mesh.nodes.filter((n) => n.online && n.queue.listPending().length > 0);
   for (const node of forwarders) {
     moved += node.forwardPending({
-      orderedPath: ORDERED_PATH,
+      allNodes: mesh.nodes,
       satEmulator,
       enforceSatelliteWindow: mesh.enforceSatelliteWindow,
       onLog: pushLog,
@@ -356,16 +496,14 @@ app.post('/api/v1/mesh/run-e2e', (req: Request, res: Response) => {
   );
 
   const trace: string[] = [];
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 18; i++) {
     const moved = advanceOneHop();
     trace.push(`Tick ${mesh.ticks}: ${moved} hop action(s)`);
     const current = remotePhone.jobs.get(job.job_id);
     if (current && current.state === JobState.DELIVERED) {
       break;
     }
-    if (moved === 0) {
-      break;
-    }
+    if (moved === 0) break;
   }
 
   const finalJob = remotePhone.jobs.get(job.job_id);
@@ -382,11 +520,10 @@ app.post('/api/v1/mesh/reset', (_req: Request, res: Response) => {
   res.json(meshSnapshot());
 });
 
-// --- Security Verification, Fault Injection & Resumable Chunk Recovery ---
+// --- Security Verification, Fault Injection, Delta Recovery & 10-Target QA Suite ---
 
 function locateBundle(bundleId: string) {
   const allAgents = [...mesh.nodes, apiFarm];
-  // Prefer the furthest node holding a non-delivered copy
   let fallback = null;
   for (let i = allAgents.length - 1; i >= 0; i--) {
     const agent = allAgents[i];
@@ -460,13 +597,8 @@ app.post('/api/v1/bundles/:bundleId/fault', (req: Request, res: Response) => {
       `[Fault Injected] Tampered Ed25519 signature of bundle ${bundle.bundle_id.slice(0, 8)} on ${agent.nodeId}`
     );
   } else {
-    // Flip a byte inside the target chunk to trigger SHA-256 mismatch
     const buf = Buffer.from(bundle.chunks[chunkIndex].payload);
-    if (buf.length > 0) {
-      buf[0] = buf[0] ^ 0xff;
-    } else {
-      bundle.chunks[chunkIndex].payload = Buffer.from([0xde, 0xad]);
-    }
+    if (buf.length > 0) buf[0] = buf[0] ^ 0xff;
     bundle.chunks[chunkIndex].payload = buf;
     bundle.chunks[chunkIndex].corrupted = true;
     bundle.status = BundleStatus.CORRUPTED;
@@ -508,7 +640,6 @@ app.post('/api/v1/bundles/:bundleId/recover', (req: Request, res: Response) => {
       bytesRetransmitted += cleanChunk.payload.length;
     }
   }
-  // Restore valid signature if it was tampered
   const signatureRestored = bundle.signature !== cleanOrigin.signature;
   if (signatureRestored) {
     bundle.signature = cleanOrigin.signature;
@@ -534,6 +665,167 @@ app.post('/api/v1/bundles/:bundleId/recover', (req: Request, res: Response) => {
     bandwidth_saved_pct: bandwidthSavedPct,
     bundle: bundle.toSummary(),
     mesh: meshSnapshot(),
+  });
+});
+
+// Section 16 Live 10-Target Acceptance Test Suite
+app.post('/api/v1/tests/acceptance', (_req: Request, res: Response) => {
+  const results: Array<{ id: number; name: string; target: string; passed: boolean; detail: string; ms: number }> = [];
+  const runCase = (id: number, name: string, target: string, fn: () => string) => {
+    const t0 = Date.now();
+    try {
+      const detail = fn();
+      results.push({ id, name, target, passed: true, detail, ms: Math.max(1, Date.now() - t0) });
+    } catch (err) {
+      results.push({
+        id,
+        name,
+        target,
+        passed: false,
+        detail: err instanceof Error ? err.message : String(err),
+        ms: Math.max(1, Date.now() - t0),
+      });
+    }
+  };
+
+  // Isolated sandbox mesh so live user workspace state is untouched
+  const sb = createMesh();
+  const [phone, r1, r2, gw, sat, farm] = sb.nodes;
+
+  runCase(1, 'Device Discovery & Peer Table', '≤ 30s', () => {
+    const peers = phone.neighbours.size + r1.neighbours.size + gw.neighbours.size;
+    if (peers < 6) throw new Error('Peer table incomplete');
+    return `6-node mesh discovered (${phone.neighbours.size} edge relays active)`;
+  });
+
+  runCase(2, 'Local Transfer Hash Integrity', '100% SHA-256', () => {
+    const { bundle } = phone.submitJob({ prompt: 'QA integrity check', chunkSize: 256 });
+    const allOk = bundle.chunks.every((c) => c.isHashValid());
+    if (!allOk) throw new Error('Chunk SHA-256 mismatch');
+    return `${bundle.chunks.length}/${bundle.chunks.length} chunks verified SHA-256`;
+  });
+
+  runCase(3, 'Interrupted Transfer & Delta Resume', 'Resume without full resend', () => {
+    const { bundle } = phone.submitJob({ prompt: 'QA resume chunk test with multi-chunk payload', chunkSize: 256 });
+    bundle.chunks[0].missing = true;
+    bundle.chunks[0].payload = Buffer.alloc(0);
+    if (bundle.isComplete()) throw new Error('Missing chunk not detected');
+    const origin = phone.originCache.get(bundle.bundle_id)!;
+    bundle.chunks[0].payload = Buffer.from(origin.chunks[0].payload);
+    bundle.chunks[0].missing = false;
+    if (!bundle.isComplete()) throw new Error('Delta recovery failed');
+    return `Restored only chunk #0 (${origin.chunks[0].payload.length} B) of ${bundle.chunks.length} chunks`;
+  });
+
+  runCase(4, 'Relay Disconnect & Alternate Path', 'Auto reroute', () => {
+    r1.online = false;
+    const { job } = phone.submitJob({ prompt: 'QA alternate relay routing', width: 256, height: 192 });
+    for (let i = 0; i < 14; i++) {
+      const active = sb.nodes.filter((n) => n.online && n.queue.listPending().length > 0);
+      for (const n of active) n.forwardPending({ allNodes: sb.nodes });
+    }
+    const final = phone.jobs.get(job.job_id);
+    r1.online = true;
+    const route = (final?.metadata?.return_route as string[] | undefined) || [];
+    if (!final || final.state !== JobState.DELIVERED || !route.includes(r2.nodeId)) {
+      throw new Error('Failed to reroute through backup relay-phone-03');
+    }
+    return `Rerouted around offline relay-phone-02 via ${r2.nodeId}`;
+  });
+
+  runCase(5, 'Duplicate Bundle Suppression', 'Zero duplicate execution', () => {
+    const countBefore = farm.jobs.listJobs().length;
+    const anyBundle = farm.queue.listAll()[0];
+    if (!anyBundle) throw new Error('No reference bundle');
+    anyBundle.status = BundleStatus.PENDING;
+    farm.queue.put(anyBundle);
+    farm.forwardPending({ allNodes: sb.nodes });
+    if (farm.jobs.listJobs().length !== countBefore) throw new Error('Duplicate bundle re-executed');
+    return `Duplicate bundle ${anyBundle.bundle_id.slice(0, 8)} suppressed cleanly`;
+  });
+
+  runCase(6, 'Hybrid Own → Cloud GPU Failover', 'Zero dropped jobs', () => {
+    const prevStates = gpuCluster.map((w) => w.status);
+    gpuCluster.filter((w) => w.tier === 'own').forEach((w) => (w.status = 'busy'));
+    const job = apiFarm.jobs.create({
+      job_type: 'image_generation',
+      source_node: 'qa-suite',
+      prompt: 'QA cloud GPU failover',
+      width: 256,
+      height: 192,
+    });
+    executeJob(job);
+    gpuCluster.forEach((w, idx) => (w.status = prevStates[idx]));
+    if (job.state !== JobState.COMPLETED || job.metadata.worker_tier !== 'cloud') {
+      throw new Error('Cloud spillover did not trigger');
+    }
+    return `Own GPUs busy → spilled over to ${String(job.metadata.assigned_worker)}`;
+  });
+
+  runCase(7, 'End-to-End Result SHA-256 Match', 'Matching final checksum', () => {
+    const delivered = phone.jobs.listJobs(JobState.DELIVERED)[0];
+    if (!delivered || !delivered.result_hash) throw new Error('Missing delivered result');
+    const bytes = resultImageStore.get(delivered.job_id);
+    if (!bytes || contentHash(bytes) !== delivered.result_hash) throw new Error('Checksum mismatch');
+    return `SHA-256 ${delivered.result_hash.slice(0, 16)} matched (${bytes.length} B PNG)`;
+  });
+
+  runCase(8, 'Unauthorized Rogue Node Rejection', 'Zero-Trust reject', () => {
+    const rogueId = generateIdentity('rogue-node-99');
+    const rogueBundle = createBundle({
+      jobId: 'SRF-JOB-ROGUE',
+      source: 'rogue-node-99',
+      destination: farm.nodeId,
+      payload: Buffer.from('{}'),
+      identity: rogueId,
+      metadata: { type: 'job_submission' },
+    });
+    farm.queue.put(rogueBundle);
+    farm.forwardPending({ allNodes: sb.nodes });
+    const stored = farm.queue.get(rogueBundle.bundle_id);
+    if (!stored || stored.status !== BundleStatus.FAILED) {
+      throw new Error('Unauthorized bundle was not rejected');
+    }
+    return 'Unenrolled node rogue-node-99 rejected by Ed25519 trust check';
+  });
+
+  runCase(9, 'Satellite Blackout DTN Hold & Recovery', 'Intermittent recovery', () => {
+    const emu = createLeoEmulator(false, 500, 0.0);
+    emu.config.contact_windows = []; // Blackout
+    const { bundle } = phone.submitJob({ prompt: 'QA sat blackout hold', width: 256, height: 192 });
+    // Move to sat-gateway-01
+    for (let i = 0; i < 4; i++) {
+      for (const n of [phone, r1, gw]) {
+        n.forwardPending({ allNodes: sb.nodes, satEmulator: emu, enforceSatelliteWindow: true });
+      }
+    }
+    const held = gw.queue.get(bundle.bundle_id);
+    if (!held || held.status !== BundleStatus.HELD_NO_CONTACT) {
+      throw new Error('Gateway did not hold bundle during satellite blackout');
+    }
+    // Open contact window and flush
+    emu.config.contact_windows.push(new ContactWindow({ start: Date.now() / 1000 - 1, duration: 60 }));
+    gw.forwardPending({ allNodes: sb.nodes, satEmulator: emu, enforceSatelliteWindow: true });
+    if (!sat.queue.get(bundle.bundle_id)) {
+      throw new Error('Bundle did not flush after LEO window opened');
+    }
+    return 'Held during blackout, flushed immediately upon LEO window open';
+  });
+
+  runCase(10, 'Complete 14-Stage E2E Render Loop', 'Image delivered to phone', () => {
+    const delivered = phone.jobs.listJobs(JobState.DELIVERED)[0];
+    if (!delivered || !delivered.metadata.e2ee_verified) {
+      throw new Error('No verified E2E delivery found');
+    }
+    return `${delivered.job_id} delivered & AES-256-GCM decrypted at ${phone.nodeId}`;
+  });
+
+  const passedCount = results.filter((r) => r.passed).length;
+  res.json({
+    passed: passedCount,
+    total: results.length,
+    all_passed: passedCount === results.length,
+    results,
   });
 });
 

@@ -1,9 +1,9 @@
 /**
  * SRF-001 Linux / Android / Satellite DTN Node Agent
- * Supports 5-hop store-carry-forward routing:
- *   remote-phone-01 ↔ relay-phone-02 ↔ sat-gateway-01 ↔ leo-sat-bridge ↔ ground-gpu-farm
- * with AES-256-GCM end-to-end encryption, Ed25519 signatures, LEO contact window gating,
- * and selective delta chunk recovery.
+ * Supports multi-path store-carry-forward with automatic alternate relay failover:
+ *   remote-phone-01 ↔ (relay-phone-02 | relay-phone-03) ↔ sat-gateway-01 ↔ leo-sat-bridge ↔ ground-gpu-farm
+ * Includes AES-256-GCM E2EE, Ed25519 signatures, duplicate bundle suppression,
+ * LEO contact window gating, and selective delta chunk recovery.
  */
 
 import {
@@ -33,9 +33,9 @@ export interface NodeHardwareProfile {
   location: string;
   battery_pct: number;
   storage_mb: number;
+  tier_rank: number; // 0=edge, 1=relay, 2=gateway, 3=sat, 4=farm
 }
 
-// Shared mesh epoch secret for E2EE session key derivation between endpoints
 const MESH_EPOCH_SECRET = Buffer.from('SRF-001-CLOUD-DYNASTY-E2EE-EPOCH-2026', 'utf-8');
 
 export class NodeAgent {
@@ -46,8 +46,9 @@ export class NodeAgent {
   readonly queue: PersistentQueue;
   readonly jobs: JobRegistry;
   readonly neighbours = new Map<string, NodeAgent>();
-  // Keeps pristine copies of originally created bundles so selective delta chunk retransmission works
   readonly originCache = new Map<string, Bundle>();
+  readonly processedBundleIds = new Set<string>();
+  online = true;
 
   constructor(nodeId: string, profile: NodeHardwareProfile, isRenderWorker = false) {
     this.nodeId = nodeId;
@@ -89,7 +90,6 @@ export class NodeAgent {
     });
     job.transition(JobState.PACKAGED, 2);
 
-    // End-to-end AES-256-GCM encrypt the job specification so intermediate relay phones cannot read it
     const plaintext = Buffer.from(JSON.stringify(job.toDict()), 'utf-8');
     const e2eeKey = deriveMeshSessionKey(this.nodeId, destination, MESH_EPOCH_SECRET);
     const envelope = encryptPayload(plaintext, e2eeKey);
@@ -133,42 +133,41 @@ export class NodeAgent {
   }
 
   /**
-   * Deterministic next-hop selection across our linear 5-hop sneakernet + satellite topology
-   * without bouncing back to the previous hop.
+   * Multi-path tier-aware routing: moves toward destination tier while automatically
+   * bypassing any offline relay node (e.g., if relay-phone-02 disconnects, traffic reroutes
+   * via backup courier relay-phone-03).
    */
-  private chooseNextHop(bundle: Bundle, orderedPath: string[]): NodeAgent | null {
-    const myIdx = orderedPath.indexOf(this.nodeId);
-    const destIdx = orderedPath.indexOf(bundle.destination_node);
-    if (myIdx !== -1 && destIdx !== -1 && myIdx !== destIdx) {
-      const step = destIdx > myIdx ? 1 : -1;
-      const targetId = orderedPath[myIdx + step];
-      const peer = this.neighbours.get(targetId);
-      if (peer) return peer;
+  private chooseNextHop(bundle: Bundle, destTier: number): NodeAgent | null {
+    const targetRank =
+      destTier > this.profile.tier_rank ? this.profile.tier_rank + 1 : this.profile.tier_rank - 1;
+
+    const onlinePeers = Array.from(this.neighbours.values()).filter((p) => p.online);
+    const directDest = onlinePeers.find((p) => p.nodeId === bundle.destination_node);
+    if (directDest) return directDest;
+
+    const tierPeers = onlinePeers
+      .filter((p) => p.profile.tier_rank === targetRank)
+      .sort((a, b) => b.profile.battery_pct - a.profile.battery_pct);
+
+    if (tierPeers.length > 0) {
+      return tierPeers[0];
     }
 
-    // Fallback to generic neighbour routing
-    const candidates = Array.from(this.neighbours.values());
-    const lastHop = bundle.route_trace[bundle.route_trace.length - 2];
-    return candidates.find((n) => n.nodeId !== lastHop) ?? candidates[0] ?? null;
+    return null;
   }
 
   forwardPending(options?: {
-    orderedPath?: string[];
+    allNodes?: NodeAgent[];
     satEmulator?: SatelliteLinkEmulator;
     enforceSatelliteWindow?: boolean;
     onLog?: (msg: string) => void;
   }): number {
+    if (!this.online) return 0;
+
     let forwarded = 0;
-    const orderedPath = options?.orderedPath ?? [
-      'remote-phone-01',
-      'relay-phone-02',
-      'sat-gateway-01',
-      'leo-sat-bridge',
-      'ground-gpu-farm',
-    ];
+    const allNodes = options?.allNodes ?? [];
 
     for (const bundle of this.queue.listPending()) {
-      // Block forwarding if chunks were corrupted/dropped until recovered
       if (!bundle.isComplete()) {
         bundle.status = BundleStatus.CORRUPTED;
         this.queue.put(bundle);
@@ -179,24 +178,35 @@ export class NodeAgent {
       }
 
       if (this.isDestination(bundle)) {
-        this.receiveBundle(bundle, options?.onLog);
+        this.receiveBundle(bundle, allNodes, options?.onLog);
         forwarded += 1;
         continue;
       }
 
-      const nextHop = this.chooseNextHop(bundle, orderedPath);
+      const destNode = allNodes.find((n) => n.nodeId === bundle.destination_node);
+      const destTier = destNode
+        ? destNode.profile.tier_rank
+        : bundle.destination_node.includes('farm')
+          ? 4
+          : 0;
+
+      const nextHop = this.chooseNextHop(bundle, destTier);
       if (!nextHop || bundle.hop_count >= bundle.max_hops) {
+        bundle.status = BundleStatus.HELD_NO_CONTACT;
+        this.queue.put(bundle);
+        options?.onLog?.(
+          `[DTN Hold] ${this.nodeId} holding bundle ${bundle.bundle_id.slice(0, 8)} — next hop offline`
+        );
         continue;
       }
 
-      // Check satellite contact window whenever crossing into or out of LEO satellite bridge
       const crossesSatellite =
         this.profile.role === 'leo_satellite' || nextHop.profile.role === 'leo_satellite';
       if (crossesSatellite && options?.satEmulator && options.enforceSatelliteWindow) {
         if (!options.satEmulator.isLinkUp()) {
           bundle.status = BundleStatus.HELD_NO_CONTACT;
           this.queue.put(bundle);
-          options.onLog?.(
+          options?.onLog?.(
             `[DTN Hold] ${this.nodeId} holding bundle ${bundle.bundle_id.slice(0, 8)} — LEO satellite window closed`
           );
           continue;
@@ -207,7 +217,7 @@ export class NodeAgent {
         if (!satTx.accepted) {
           bundle.status = BundleStatus.HELD_NO_CONTACT;
           this.queue.put(bundle);
-          options.onLog?.(
+          options?.onLog?.(
             `[Sat Retry] ${this.nodeId} → ${nextHop.nodeId} frame dropped (${satTx.reason}) — kept in DTN queue`
           );
           continue;
@@ -240,11 +250,33 @@ export class NodeAgent {
     return forwarded;
   }
 
-  private receiveBundle(bundle: Bundle, onLog?: (msg: string) => void): void {
+  private receiveBundle(
+    bundle: Bundle,
+    allNodes: NodeAgent[],
+    onLog?: (msg: string) => void
+  ): void {
     if (!bundle.isComplete()) return;
+
+    // Duplicate bundle protection (Section 16 Acceptance Target #5)
+    if (this.processedBundleIds.has(bundle.bundle_id)) {
+      this.queue.markDelivered(bundle.bundle_id);
+      onLog?.(`[Dedupe] ${this.nodeId} ignored duplicate bundle ${bundle.bundle_id.slice(0, 8)}`);
+      return;
+    }
+
+    // Zero-Trust source node Ed25519 signature verification (Section 16 Acceptance Target #8)
+    const signer = allNodes.find((n) => n.nodeId === bundle.source_node);
+    if (!signer || !bundle.verify(signer.identity)) {
+      bundle.status = BundleStatus.FAILED;
+      this.queue.put(bundle);
+      onLog?.(
+        `[Zero Trust] ${this.nodeId} REJECTED bundle ${bundle.bundle_id.slice(0, 8)} from unauthorized or untrusted node "${bundle.source_node}"`
+      );
+      return;
+    }
+
     let payload = bundle.reassemble();
 
-    // Decrypt AES-256-GCM end-to-end payload if encrypted
     if (
       bundle.metadata.e2ee_algorithm === 'AES-256-GCM' &&
       typeof bundle.metadata.iv_b64 === 'string' &&
@@ -257,13 +289,14 @@ export class NodeAgent {
         bundle.status = BundleStatus.FAILED;
         this.queue.put(bundle);
         onLog?.(
-          `[Security] ${this.nodeId} rejected bundle ${bundle.bundle_id.slice(0, 8)} — AES-256-GCM auth tag verification failed (${err instanceof Error ? err.message : 'tampered'})`
+          `[Security] ${this.nodeId} rejected bundle ${bundle.bundle_id.slice(0, 8)} — AES-256-GCM auth failed (${err instanceof Error ? err.message : 'tampered'})`
         );
         return;
       }
     }
 
-    // Return path: compressed binary render result delivered back to original phone
+    this.processedBundleIds.add(bundle.bundle_id);
+
     if (bundle.metadata.type === 'job_result') {
       const jobId =
         typeof bundle.metadata.original_job === 'string'
@@ -294,12 +327,11 @@ export class NodeAgent {
       this.jobs.save(job);
       this.queue.markDelivered(bundle.bundle_id);
       onLog?.(
-        `[Delivered] ${this.nodeId} decrypted & verified ${jobId} (${payload.length} B, SHA-256 ${job.result_hash.slice(0, 12)})`
+        `[Delivered] ${this.nodeId} decrypted & verified ${jobId} via ${bundle.route_trace.join(' → ')} (${payload.length} B)`
       );
       return;
     }
 
-    // Forward path: job submission arrives at ground GPU render farm
     let data: JobDict;
     try {
       data = JSON.parse(payload.toString('utf-8')) as JobDict;
@@ -319,7 +351,7 @@ export class NodeAgent {
         job = executeJob(job);
         this.jobs.save(job);
         onLog?.(
-          `[GPU Farm] ${this.nodeId} rendered ${job.job_id} (${job.job_type}) on ${String(job.metadata.assigned_gpu ?? 'GPU')}`
+          `[Hybrid Scheduler] ${String(job.metadata.scheduler_decision || job.error || 'executed')}`
         );
 
         const resultBytes = resultImageStore.get(job.job_id);
@@ -343,6 +375,10 @@ export class NodeAgent {
               auth_tag_b64: envelope.auth_tag_b64,
               render_summary: {
                 assigned_gpu: job.metadata.assigned_gpu,
+                assigned_worker: job.metadata.assigned_worker,
+                worker_tier: job.metadata.worker_tier,
+                scheduler_decision: job.metadata.scheduler_decision,
+                estimated_cost_usd: job.metadata.estimated_cost_usd,
                 render_engine: job.metadata.render_engine,
                 raw_rgb_bytes: job.metadata.raw_rgb_bytes,
                 compression_ratio: job.metadata.compression_ratio,
@@ -371,6 +407,7 @@ export class NodeAgent {
     const corrupted = allBundles.filter((b) => !b.isComplete()).length;
     return {
       node_id: this.nodeId,
+      online: this.online,
       is_render_worker: this.isRenderWorker,
       profile: this.profile,
       public_key_b64: this.identity.public_key_b64,

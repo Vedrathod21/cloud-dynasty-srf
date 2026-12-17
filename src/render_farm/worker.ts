@@ -699,7 +699,7 @@ export function generateWorkloadRender(
         ? 'BLENDER CYCLES CUDA'
         : 'COMFYUI DIFFUSION ENGINE';
 
-  drawText(pixels, safeW, safeH, 16, 14, `CLOUD DYNASTY · SRF-001 · ${engineLabel}`, 1, [245, 195, 95]);
+  drawText(pixels, safeW, safeH, 16, 14, `CLOUD DYNASTY · ${engineLabel}`, 1, [245, 195, 95]);
   drawText(pixels, safeW, safeH, 16, 30, `JOB ${jobId} · ${safeW}×${safeH} · ${workerLabel}`, 1, [205, 215, 232]);
 
   const maxChars = Math.max(24, Math.floor((safeW - 32) / 6));

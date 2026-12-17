@@ -14,10 +14,11 @@ import {
   encryptPayload,
   generateIdentity,
 } from '../security/identity.js';
-import { Bundle, BundleStatus, PersistentQueue, createBundle } from '../networking/bundle.js';
+import { Bundle, BundleStatus, PersistentQueue, QueueBackingStore, createBundle } from '../networking/bundle.js';
 import { Job, JobDict, JobRegistry, JobState, WorkloadType } from '../backend/job.js';
 import { executeJob, resultImageStore } from '../render_farm/worker.js';
 import { SatelliteLinkEmulator } from '../satellite_gateway/linkEmulator.js';
+import { OfflineRootPKI } from '../security/pki.js';
 
 export type NodeRole =
   | 'edge_phone'
@@ -55,23 +56,35 @@ export class NodeAgent {
     nodeId: string,
     profile: NodeHardwareProfile,
     isRenderWorker = false,
-    queueStorageFile?: string
+    backing?: string | QueueBackingStore
   ) {
     this.nodeId = nodeId;
     this.profile = profile;
     this.isRenderWorker = isRenderWorker;
     this.identity = generateIdentity(nodeId);
-    this.queue = new PersistentQueue(queueStorageFile);
+    if (typeof backing === 'string') {
+      this.queue = new PersistentQueue(backing);
+    } else if (backing) {
+      this.queue = new PersistentQueue({ nodeId, sqliteStore: backing });
+    } else {
+      this.queue = new PersistentQueue();
+    }
     this.jobs = new JobRegistry();
   }
 
-  simulateColdReboot(): { recovered_bundles: number; pending_bundles: number; disk_backed: boolean } {
+  simulateColdReboot(): {
+    recovered_bundles: number;
+    pending_bundles: number;
+    disk_backed: boolean;
+    storage_engine: string;
+  } {
     this.rebootCount += 1;
     const recovered = this.queue.reloadFromDisk();
     return {
       recovered_bundles: recovered,
       pending_bundles: this.queue.listPending().length,
-      disk_backed: Boolean(this.queue.storageFile),
+      disk_backed: this.queue.isDurable,
+      storage_engine: this.queue.storageEngine,
     };
   }
 
@@ -176,6 +189,7 @@ export class NodeAgent {
     allNodes?: NodeAgent[];
     satEmulator?: SatelliteLinkEmulator;
     enforceSatelliteWindow?: boolean;
+    pki?: OfflineRootPKI;
     onLog?: (msg: string) => void;
   }): number {
     if (!this.online) return 0;
@@ -184,6 +198,15 @@ export class NodeAgent {
     const allNodes = options?.allNodes ?? [];
 
     for (const bundle of this.queue.listPending()) {
+      if (options?.pki && options.pki.isRevoked(bundle.source_node)) {
+        bundle.status = BundleStatus.FAILED;
+        this.queue.put(bundle);
+        options?.onLog?.(
+          `[CRL Reject] ${this.nodeId} dropped bundle ${bundle.bundle_id.slice(0, 8)} — source "${bundle.source_node}" is REVOKED in Root CA CRL`
+        );
+        continue;
+      }
+
       if (!bundle.isComplete()) {
         bundle.status = BundleStatus.CORRUPTED;
         this.queue.put(bundle);
@@ -194,7 +217,7 @@ export class NodeAgent {
       }
 
       if (this.isDestination(bundle)) {
-        this.receiveBundle(bundle, allNodes, options?.onLog);
+        this.receiveBundle(bundle, allNodes, options?.onLog, options?.pki);
         forwarded += 1;
         continue;
       }
@@ -269,7 +292,8 @@ export class NodeAgent {
   private receiveBundle(
     bundle: Bundle,
     allNodes: NodeAgent[],
-    onLog?: (msg: string) => void
+    onLog?: (msg: string) => void,
+    pki?: OfflineRootPKI
   ): void {
     if (!bundle.isComplete()) return;
 
@@ -280,8 +304,21 @@ export class NodeAgent {
       return;
     }
 
-    // Zero-Trust source node Ed25519 signature verification (Section 16 Acceptance Target #8)
+    // Milestone 1 Offline Root CA Certificate & Signed CRL Trust Check (closes AUD-SEC-01)
     const signer = allNodes.find((n) => n.nodeId === bundle.source_node);
+    if (pki) {
+      const trust = pki.verifyNodeTrust(bundle.source_node, signer?.identity.public_key_b64);
+      if (!trust.trusted) {
+        bundle.status = BundleStatus.FAILED;
+        this.queue.put(bundle);
+        onLog?.(
+          `[PKI/CRL Reject] ${this.nodeId} REJECTED bundle ${bundle.bundle_id.slice(0, 8)} from "${bundle.source_node}": ${trust.reason}`
+        );
+        return;
+      }
+    }
+
+    // Zero-Trust source node Ed25519 signature verification (Section 16 Acceptance Target #8)
     if (!signer || !bundle.verify(signer.identity)) {
       bundle.status = BundleStatus.FAILED;
       this.queue.put(bundle);
@@ -432,7 +469,8 @@ export class NodeAgent {
       corrupted_bundles: corrupted,
       total_bundles: allBundles.length,
       total_jobs: jobs.length,
-      disk_backed: Boolean(this.queue.storageFile),
+      disk_backed: this.queue.isDurable,
+      storage_engine: this.queue.storageEngine,
       reboot_count: this.rebootCount,
       neighbours: Array.from(this.neighbours.keys()),
       bundles: allBundles.map((b) => b.toSummary()),

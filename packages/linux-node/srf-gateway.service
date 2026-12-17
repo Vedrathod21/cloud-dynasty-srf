@@ -1,0 +1,22 @@
+[Unit]
+Description=SRF-001 Sneakernet Render Farm Linux DTN Relay & Satellite Gateway Daemon
+After=network-online.target bluetooth.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=srf
+Group=srf
+WorkingDirectory=/opt/srf-node
+Environment=SRF_NODE_ID=sat-gateway-01
+Environment=SRF_PORT=9420
+Environment=SRF_DB_PATH=/var/lib/srf/sat-gateway-01.sqlite
+ExecStart=/usr/bin/node /opt/srf-node/srf-gateway-daemon.mjs
+Restart=always
+RestartSec=3
+MemoryMax=512M
+ProtectSystem=strict
+ReadWritePaths=/var/lib/srf
+
+[Install]
+WantedBy=multi-user.target

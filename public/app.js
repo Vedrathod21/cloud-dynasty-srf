@@ -135,7 +135,10 @@
       loadCluster();
       loadJobs();
     }
-    if (viewName === 'security') renderSecurityView();
+    if (viewName === 'security') {
+      renderSecurityView();
+      loadM1M3();
+    }
     if (viewName === 'intelligence') loadIntelligence();
     if (viewName === 'architecture') loadPrometheusMetrics();
   }
@@ -410,7 +413,7 @@
         <span class="meta-sep">·</span>
         <span class="mono">Ed25519 ${esc(selectedNode.fingerprint)}</span>
         <span class="meta-sep">·</span>
-        <span class="mono">${selectedNode.disk_backed ? 'Disk Queue' : 'Mem Queue'} (Reboots: ${selectedNode.reboot_count || 0})</span>
+        <span class="mono">${selectedNode.storage_engine === 'sqlite_wal' ? 'SQLite3 WAL' : selectedNode.disk_backed ? 'Disk Queue' : 'Mem Queue'} (Reboots: ${selectedNode.reboot_count || 0})</span>
         <span class="meta-sep">·</span>
         <span class="mono">Battery ${selectedNode.profile.battery_pct}%</span>
       `;
@@ -890,7 +893,171 @@
     document.getElementById('api-response').textContent = JSON.stringify(await res.json(), null, 2);
   });
 
-  // --- VIEW 4: SECURITY, FAULT INJECTION & 10-TARGET QA SUITE ---
+  // --- VIEW 4: SECURITY, M1–M3 FIELD LAB, FAULT INJECTION & 10-TARGET QA SUITE ---
+  let activeScaffoldKey = 'ble';
+
+  function renderM1M3Discovery(disc) {
+    if (!disc) return;
+    document.getElementById('m2-scan-meta').textContent =
+      `${disc.trusted_links}/${disc.discovered_links} trusted · ${disc.scan_duration_ms} ms`;
+    document.getElementById('m2-peers-body').innerHTML = (disc.peers || [])
+      .map(
+        (p) => `
+        <tr>
+          <td class="mono" style="font-size:0.74rem;">${esc(p.observer_node)} → ${esc(p.peer_node)}</td>
+          <td class="mono" style="font-size:0.74rem;">${p.ble_rssi_dbm} dBm (${p.link_quality_pct}%)</td>
+          <td class="mono" style="font-size:0.74rem;">${p.est_burst_mbps} Mbps</td>
+          <td class="mono ${p.pki_trusted ? 'state-ok' : 'state-err'}" style="font-size:0.74rem;">${esc(p.selected_transport)}</td>
+        </tr>
+      `
+      )
+      .join('');
+  }
+
+  function renderM1M3Pki(pki) {
+    if (!pki) return;
+    document.getElementById('m1-crl-meta').textContent =
+      `CA ${pki.ca_fingerprint} · CRL v${pki.crl_version} (${pki.revoked_count} revoked)`;
+
+    const tbody = document.getElementById('m1-certs-body');
+    tbody.innerHTML = (pki.certificates || [])
+      .map(
+        (c) => `
+        <tr>
+          <td class="mono" style="font-size:0.74rem;">${esc(c.node_id)}</td>
+          <td class="mono" style="font-size:0.72rem;color:var(--text-secondary);">${esc(c.cert_id)} · ${esc(c.platform)}</td>
+          <td class="mono ${c.revoked ? 'state-err' : 'state-ok'}" style="font-size:0.74rem;">${c.revoked ? '✖ REVOKED' : '● TRUSTED'}</td>
+          <td>
+            <button class="preset-btn m1-crl-btn" data-node="${esc(c.node_id)}" data-action="${c.revoked ? 'reinstate' : 'revoke'}">
+              ${c.revoked ? 'Reinstate' : 'Revoke (CRL)'}
+            </button>
+          </td>
+        </tr>
+      `
+      )
+      .join('');
+
+    tbody.querySelectorAll('.m1-crl-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const endpoint = btn.dataset.action === 'reinstate' ? '/api/v1/m1-m3/pki/reinstate' : '/api/v1/m1-m3/pki/revoke';
+        await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ node_id: btn.dataset.node }),
+        });
+        loadM1M3();
+        loadMesh();
+      });
+    });
+  }
+
+  async function loadScaffoldSource(key) {
+    activeScaffoldKey = key;
+    document.querySelectorAll('#m2-scaffold-tabs .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.key === key);
+    });
+    const res = await fetch(`/api/v1/m1-m3/scaffold/${encodeURIComponent(key)}`);
+    const data = await res.json();
+    document.getElementById('m2-scaffold-code').textContent = `// ${data.relPath}\n\n${data.content || ''}`;
+  }
+
+  async function loadM1M3() {
+    const res = await fetch('/api/v1/m1-m3/status');
+    const data = await res.json();
+    const pki = data.pki;
+    const sq = data.sqlite;
+    const disc = data.discovery;
+
+    document.getElementById('m1m3-meta').textContent =
+      `${data.milestone_range} · DB ${sq.db_path} (${sq.journal_mode}) · ${sq.custody_events} custody events logged`;
+
+    document.getElementById('m1m3-kpis').innerHTML = `
+      <div class="kpi-cell">
+        <div class="kpi-label">M1 Offline Root CA</div>
+        <div class="kpi-value">${pki.enrolled_count}<span class="kpi-unit">certs</span></div>
+        <div class="kpi-sub">CRL v${pki.crl_version} · ${pki.revoked_count} revoked</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">M2 BLE / Wi-Fi Direct</div>
+        <div class="kpi-value">${disc.trusted_links}/${disc.discovered_links}<span class="kpi-unit">links</span></div>
+        <div class="kpi-sub">Scan ${disc.scan_duration_ms} ms · PKI-verified</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">M3 SQLite3 WAL Store</div>
+        <div class="kpi-value state-ok">${esc(sq.journal_mode)}</div>
+        <div class="kpi-sub">${sq.total_rows} rows · ${formatBytes(sq.db_bytes)} · ${sq.custody_events} logs</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Field Hardware Scaffolds</div>
+        <div class="kpi-value">${data.scaffolds.filter((s) => s.exists).length}/${data.scaffolds.length}<span class="kpi-unit">files</span></div>
+        <div class="kpi-sub">Kotlin BLE/Room + Linux systemd</div>
+      </div>
+    `;
+
+    renderM1M3Pki(pki);
+    renderM1M3Discovery(disc);
+
+    const tabsEl = document.getElementById('m2-scaffold-tabs');
+    tabsEl.innerHTML = data.scaffolds
+      .map(
+        (s) =>
+          `<button type="button" class="seg-btn ${s.key === activeScaffoldKey ? 'active' : ''}" data-key="${esc(s.key)}">${esc(s.milestone)} · ${esc(s.label.split(' ')[0])}</button>`
+      )
+      .join('');
+    tabsEl.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => loadScaffoldSource(btn.dataset.key));
+    });
+    loadScaffoldSource(activeScaffoldKey);
+  }
+
+  document.getElementById('btn-m1-enroll').addEventListener('click', async () => {
+    const input = document.getElementById('m1-enroll-id');
+    const nodeId = input.value.trim();
+    if (!nodeId) return;
+    await fetch('/api/v1/m1-m3/pki/enroll', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        node_id: nodeId,
+        platform: document.getElementById('m1-enroll-platform').value,
+      }),
+    });
+    input.value = '';
+    loadM1M3();
+    loadMesh();
+  });
+
+  document.getElementById('btn-run-ble-scan').addEventListener('click', async () => {
+    const res = await fetch('/api/v1/m1-m3/discover', { method: 'POST' });
+    renderM1M3Discovery(await res.json());
+    loadMesh();
+  });
+
+  document.getElementById('btn-run-m1m3-qa').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-run-m1m3-qa');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/v1/tests/m1-m3', { method: 'POST' });
+      const data = await res.json();
+      document.getElementById('m1m3-qa-body').innerHTML = data.results
+        .map(
+          (r) => `
+          <tr>
+            <td class="mono">${esc(r.id)}</td>
+            <td class="mono">${esc(r.milestone)}</td>
+            <td style="font-weight:500;">${esc(r.name)}</td>
+            <td class="mono ${r.passed ? 'state-ok' : 'state-err'}">${r.passed ? '● PASS' : '✖ FAIL'}</td>
+            <td class="mono">${r.ms} ms</td>
+            <td class="mono" style="font-size:0.76rem;color:var(--text-secondary);">${esc(r.detail)}</td>
+          </tr>
+        `
+        )
+        .join('');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   document.getElementById('btn-run-qa').addEventListener('click', async () => {
     const btn = document.getElementById('btn-run-qa');
     btn.disabled = true;

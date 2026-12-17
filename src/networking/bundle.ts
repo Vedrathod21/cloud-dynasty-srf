@@ -338,18 +338,46 @@ export function createBundle(params: {
   return bundle;
 }
 
+export interface QueueBackingStore {
+  upsertBundle(nodeId: string, bundle: BundleDict): void;
+  loadNodeBundles(nodeId: string): BundleDict[];
+  deleteBundle(nodeId: string, bundleId: string): void;
+  clearNode(nodeId: string): void;
+  logCustody(nodeId: string, bundleId: string, event: string, detail: string): void;
+}
+
 export class PersistentQueue {
   private readonly store = new Map<string, BundleDict>();
   readonly storageFile: string | null;
+  readonly sqliteStore: QueueBackingStore | null;
+  readonly ownerNodeId: string;
 
-  constructor(storageFile?: string) {
-    this.storageFile = storageFile ?? null;
-    if (this.storageFile) {
+  constructor(options?: string | { nodeId: string; sqliteStore?: QueueBackingStore; storageFile?: string }) {
+    if (typeof options === 'string') {
+      this.storageFile = options;
+      this.sqliteStore = null;
+      this.ownerNodeId = path.basename(options, '.json');
+    } else {
+      this.storageFile = options?.storageFile ?? null;
+      this.sqliteStore = options?.sqliteStore ?? null;
+      this.ownerNodeId = options?.nodeId ?? 'memory-node';
+    }
+    if (this.sqliteStore || this.storageFile) {
       this.reloadFromDisk();
     }
   }
 
-  private persist(): void {
+  get isDurable(): boolean {
+    return Boolean(this.sqliteStore || this.storageFile);
+  }
+
+  get storageEngine(): 'sqlite_wal' | 'json_file' | 'memory' {
+    if (this.sqliteStore) return 'sqlite_wal';
+    if (this.storageFile) return 'json_file';
+    return 'memory';
+  }
+
+  private persistAllJson(): void {
     if (!this.storageFile) return;
     const dir = path.dirname(this.storageFile);
     if (!fs.existsSync(dir)) {
@@ -363,10 +391,25 @@ export class PersistentQueue {
 
   /**
    * Simulates a cold node/gateway reboot: wipes in-memory state and rehydrates
-   * every queued BPv7 bundle atomically from durable disk storage.
+   * every queued BPv7 bundle from durable SQLite WAL or atomic JSON storage.
    */
   reloadFromDisk(): number {
     this.store.clear();
+    if (this.sqliteStore) {
+      const items = this.sqliteStore.loadNodeBundles(this.ownerNodeId);
+      for (const item of items) {
+        if (item && typeof item.bundle_id === 'string') {
+          this.store.set(item.bundle_id, item);
+        }
+      }
+      this.sqliteStore.logCustody(
+        this.ownerNodeId,
+        '*',
+        'COLD_REBOOT_REHYDRATE',
+        `Reloaded ${this.store.size} bundle(s) from SQLite WAL`
+      );
+      return this.store.size;
+    }
     if (!this.storageFile || !fs.existsSync(this.storageFile)) {
       return 0;
     }
@@ -387,8 +430,19 @@ export class PersistentQueue {
   }
 
   put(bundle: Bundle): void {
-    this.store.set(bundle.bundle_id, bundle.toDict());
-    this.persist();
+    const dict = bundle.toDict();
+    this.store.set(bundle.bundle_id, dict);
+    if (this.sqliteStore) {
+      this.sqliteStore.upsertBundle(this.ownerNodeId, dict);
+      this.sqliteStore.logCustody(
+        this.ownerNodeId,
+        bundle.bundle_id,
+        'PUT',
+        `status=${bundle.status} hop=${bundle.hop_count}`
+      );
+    } else {
+      this.persistAllJson();
+    }
   }
 
   get(bundleId: string): Bundle | null {
@@ -421,12 +475,18 @@ export class PersistentQueue {
 
   delete(bundleId: string): void {
     this.store.delete(bundleId);
-    this.persist();
+    if (this.sqliteStore) {
+      this.sqliteStore.deleteBundle(this.ownerNodeId, bundleId);
+    } else {
+      this.persistAllJson();
+    }
   }
 
   clear(): void {
     this.store.clear();
-    if (this.storageFile && fs.existsSync(this.storageFile)) {
+    if (this.sqliteStore) {
+      this.sqliteStore.clearNode(this.ownerNodeId);
+    } else if (this.storageFile && fs.existsSync(this.storageFile)) {
       try {
         fs.unlinkSync(this.storageFile);
       } catch {

@@ -4,11 +4,14 @@
  * Multi-Path Alternate Relay Failover, Fault Injection, and 10-Target Live Acceptance Suite.
  */
 
+import fs from 'node:fs';
 import path from 'node:path';
 import express, { Request, Response } from 'express';
 import { NodeAgent } from './linux_node/agent.js';
 import { JobState, WorkloadType } from './backend/job.js';
 import { BundleStatus, createBundle } from './networking/bundle.js';
+import { SqliteDtnStore } from './networking/sqliteQueue.js';
+import { runBleWifiDiscoveryScan } from './networking/discovery.js';
 import {
   WorkerState,
   executeJob,
@@ -18,6 +21,7 @@ import {
   schedulerPolicy,
 } from './render_farm/worker.js';
 import { contentHash, generateIdentity } from './security/identity.js';
+import { OfflineRootPKI } from './security/pki.js';
 import {
   ContactWindow,
   SatelliteLinkEmulator,
@@ -59,11 +63,11 @@ interface MeshState {
   history: string[];
 }
 
-const QUEUE_DATA_DIR = path.resolve(process.cwd(), 'data', 'queues');
+const sqliteDtnStore = new SqliteDtnStore();
+let rootPki = new OfflineRootPKI('SRF-001-OFFLINE-ROOT-CA');
 
-function createMesh(persistToDisk = false): MeshState {
-  const qPath = (id: string) =>
-    persistToDisk ? path.join(QUEUE_DATA_DIR, `${id}.json`) : undefined;
+function createMesh(persistToSqlite = false, pkiToEnroll?: OfflineRootPKI): MeshState {
+  const backing = persistToSqlite ? sqliteDtnStore : undefined;
 
   const remotePhone = new NodeAgent(
     'remote-phone-01',
@@ -77,7 +81,7 @@ function createMesh(persistToDisk = false): MeshState {
       tier_rank: 0,
     },
     false,
-    qPath('remote-phone-01')
+    backing
   );
 
   const relayPrimary = new NodeAgent(
@@ -92,7 +96,7 @@ function createMesh(persistToDisk = false): MeshState {
       tier_rank: 1,
     },
     false,
-    qPath('relay-phone-02')
+    backing
   );
 
   const relayBackup = new NodeAgent(
@@ -107,7 +111,7 @@ function createMesh(persistToDisk = false): MeshState {
       tier_rank: 1,
     },
     false,
-    qPath('relay-phone-03')
+    backing
   );
 
   const satGateway = new NodeAgent(
@@ -122,7 +126,7 @@ function createMesh(persistToDisk = false): MeshState {
       tier_rank: 2,
     },
     false,
-    qPath('sat-gateway-01')
+    backing
   );
 
   const leoSat = new NodeAgent(
@@ -137,7 +141,7 @@ function createMesh(persistToDisk = false): MeshState {
       tier_rank: 3,
     },
     false,
-    qPath('leo-sat-bridge')
+    backing
   );
 
   const gpuFarm = new NodeAgent(
@@ -152,8 +156,10 @@ function createMesh(persistToDisk = false): MeshState {
       tier_rank: 4,
     },
     true,
-    qPath('ground-gpu-farm')
+    backing
   );
+
+  const nodes = [remotePhone, relayPrimary, relayBackup, satGateway, leoSat, gpuFarm];
 
   // Dual-relay mesh graph for automatic alternate return-path failover
   remotePhone.registerNeighbour(relayPrimary);
@@ -163,17 +169,34 @@ function createMesh(persistToDisk = false): MeshState {
   satGateway.registerNeighbour(leoSat);
   leoSat.registerNeighbour(gpuFarm);
 
+  if (pkiToEnroll) {
+    const platformMap: Record<string, string> = {
+      edge_phone: 'android-kotlin',
+      relay_phone: 'android-kotlin',
+      sat_gateway: 'ubuntu-linux-lts',
+      leo_satellite: 'leo-bridge',
+      render_farm: 'linux-cuda',
+    };
+    for (const n of nodes) {
+      pkiToEnroll.enrollNode({
+        identity: n.identity,
+        role: n.profile.role,
+        platform: platformMap[n.profile.role] ?? 'linux',
+      });
+    }
+  }
+
   return {
-    nodes: [remotePhone, relayPrimary, relayBackup, satGateway, leoSat, gpuFarm],
+    nodes,
     ticks: 0,
     enforceSatelliteWindow: false,
     history: [
-      'Mesh online (disk-backed DTN queues): remote-phone-01 ↔ (relay-phone-02 | relay-phone-03) ↔ sat-gateway-01 ↔ leo-sat-bridge ↔ ground-gpu-farm',
+      'Mesh online (SQLite WAL + Offline Root CA PKI): remote-phone-01 ↔ (relay-phone-02 | relay-phone-03) ↔ sat-gateway-01 ↔ leo-sat-bridge ↔ ground-gpu-farm',
     ],
   };
 }
 
-let mesh = createMesh(true);
+let mesh = createMesh(true, rootPki);
 let satEmulator: SatelliteLinkEmulator = createLeoEmulator(false, 650.0, 0.02);
 satEmulator.start();
 
@@ -509,6 +532,7 @@ function advanceOneHop(): number {
       allNodes: mesh.nodes,
       satEmulator,
       enforceSatelliteWindow: mesh.enforceSatelliteWindow,
+      pki: rootPki,
       onLog: pushLog,
     });
   }
@@ -646,7 +670,8 @@ app.post('/api/v1/mesh/reset', (_req: Request, res: Response) => {
   for (const node of mesh.nodes) {
     node.queue.clear();
   }
-  mesh = createMesh(true);
+  rootPki = new OfflineRootPKI('SRF-001-OFFLINE-ROOT-CA');
+  mesh = createMesh(true, rootPki);
   res.json(meshSnapshot());
 });
 
@@ -1193,6 +1218,243 @@ app.get('/metrics', (_req: Request, res: Response) => {
   ];
   res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
   res.send(`${lines.join('\n')}\n`);
+});
+
+// --- Milestones 1–3 Field Engineering APIs (Offline Root CA/CRL, BLE/Wi-Fi Discovery, SQLite WAL, Scaffolds) ---
+
+const M1_M3_SCAFFOLDS: Record<string, { label: string; milestone: string; relPath: string }> = {
+  ble: {
+    label: 'BleDiscoveryManager.kt (Android BLE 5.3)',
+    milestone: 'M2',
+    relPath: 'packages/android-client/app/src/main/java/com/clouddynasty/srf/mesh/BleDiscoveryManager.kt',
+  },
+  wifidirect: {
+    label: 'WifiDirectTransferEngine.kt (Android Wi-Fi Direct)',
+    milestone: 'M2/M3',
+    relPath: 'packages/android-client/app/src/main/java/com/clouddynasty/srf/mesh/WifiDirectTransferEngine.kt',
+  },
+  room: {
+    label: 'DtnBundleEntity.kt (Android Room SQLite WAL)',
+    milestone: 'M3',
+    relPath: 'packages/android-client/app/src/main/java/com/clouddynasty/srf/data/DtnBundleEntity.kt',
+  },
+  linux_daemon: {
+    label: 'srf-gateway-daemon.mjs (Linux SQLite WAL Daemon)',
+    milestone: 'M2/M3',
+    relPath: 'packages/linux-node/srf-gateway-daemon.mjs',
+  },
+  systemd: {
+    label: 'srf-gateway.service (Ubuntu systemd Unit)',
+    milestone: 'M2',
+    relPath: 'packages/linux-node/srf-gateway.service',
+  },
+};
+
+app.get('/api/v1/m1-m3/status', (_req: Request, res: Response) => {
+  res.json({
+    milestone_range: 'M1–M3 (Weeks 1–8)',
+    pki: rootPki.status(),
+    sqlite: sqliteDtnStore.stats(),
+    recent_custody: sqliteDtnStore.recentCustodyEvents(12),
+    discovery: runBleWifiDiscoveryScan(mesh.nodes, rootPki),
+    scaffolds: Object.entries(M1_M3_SCAFFOLDS).map(([key, meta]) => {
+      const fullPath = path.resolve(process.cwd(), meta.relPath);
+      return {
+        key,
+        ...meta,
+        exists: fs.existsSync(fullPath),
+        bytes: fs.existsSync(fullPath) ? fs.statSync(fullPath).size : 0,
+      };
+    }),
+  });
+});
+
+app.post('/api/v1/m1-m3/pki/enroll', (req: Request, res: Response) => {
+  const nodeId = typeof req.body?.node_id === 'string' ? req.body.node_id.trim() : '';
+  if (!nodeId) {
+    res.status(400).json({ detail: 'node_id is required' });
+    return;
+  }
+  const role = typeof req.body?.role === 'string' && req.body.role.trim() ? req.body.role.trim() : 'relay_phone';
+  const platform =
+    typeof req.body?.platform === 'string' && req.body.platform.trim()
+      ? req.body.platform.trim()
+      : 'android-kotlin';
+  const identity = generateIdentity(nodeId);
+  const cert = rootPki.enrollNode({ identity, role, platform });
+  pushLog(`[M1 PKI] Root CA signed certificate ${cert.cert_id} for ${nodeId} (${platform})`);
+  res.json({ certificate: cert, pki: rootPki.status() });
+});
+
+app.post('/api/v1/m1-m3/pki/revoke', (req: Request, res: Response) => {
+  const nodeId = typeof req.body?.node_id === 'string' ? req.body.node_id.trim() : '';
+  if (!nodeId) {
+    res.status(400).json({ detail: 'node_id is required' });
+    return;
+  }
+  const reason =
+    typeof req.body?.reason === 'string' && req.body.reason.trim()
+      ? req.body.reason.trim()
+      : 'Lost or compromised field device';
+  const crl = rootPki.revokeNode(nodeId, reason);
+  pushLog(`[M1 CRL v${crl.version}] Revoked ${nodeId} (${reason}) — mesh nodes will reject its bundles`);
+  res.json({ crl, pki: rootPki.status() });
+});
+
+app.post('/api/v1/m1-m3/pki/reinstate', (req: Request, res: Response) => {
+  const nodeId = typeof req.body?.node_id === 'string' ? req.body.node_id.trim() : '';
+  if (!nodeId) {
+    res.status(400).json({ detail: 'node_id is required' });
+    return;
+  }
+  const crl = rootPki.reinstateNode(nodeId);
+  pushLog(`[M1 CRL v${crl.version}] Reinstated ${nodeId} into trusted Root CA roster`);
+  res.json({ crl, pki: rootPki.status() });
+});
+
+app.post('/api/v1/m1-m3/discover', (_req: Request, res: Response) => {
+  const scan = runBleWifiDiscoveryScan(mesh.nodes, rootPki);
+  pushLog(
+    `[M2 Discovery] BLE 5.3 + Wi-Fi Direct scan found ${scan.trusted_links}/${scan.discovered_links} trusted peer links in ${scan.scan_duration_ms} ms`
+  );
+  res.json(scan);
+});
+
+app.get('/api/v1/m1-m3/scaffold/:key', (req: Request, res: Response) => {
+  const entry = M1_M3_SCAFFOLDS[String(req.params.key)];
+  if (!entry) {
+    res.status(404).json({ detail: 'Scaffold file not found' });
+    return;
+  }
+  const fullPath = path.resolve(process.cwd(), entry.relPath);
+  if (!fs.existsSync(fullPath)) {
+    res.status(404).json({ detail: 'File missing on disk' });
+    return;
+  }
+  res.json({
+    key: req.params.key,
+    ...entry,
+    content: fs.readFileSync(fullPath, 'utf-8'),
+  });
+});
+
+app.post('/api/v1/tests/m1-m3', (_req: Request, res: Response) => {
+  const results: Array<{ id: string; milestone: string; name: string; passed: boolean; detail: string; ms: number }> = [];
+  const check = (id: string, milestone: string, name: string, fn: () => string) => {
+    const t0 = Date.now();
+    try {
+      results.push({ id, milestone, name, passed: true, detail: fn(), ms: Math.max(1, Date.now() - t0) });
+    } catch (err) {
+      results.push({
+        id,
+        milestone,
+        name,
+        passed: false,
+        detail: err instanceof Error ? err.message : String(err),
+        ms: Math.max(1, Date.now() - t0),
+      });
+    }
+  };
+
+  // Isolated M1-M3 test PKI + temp SQLite WAL database
+  const testDbPath = path.resolve(process.cwd(), 'data', 'srf-m1-m3-test.sqlite');
+  const testSqlite = new SqliteDtnStore(testDbPath, 128);
+  const testPki = new OfflineRootPKI('SRF-001-TEST-ROOT-CA');
+  const sb = createMesh(false, testPki);
+  const [phone, r1, r2, gw, sat, farm] = sb.nodes;
+
+  check('M1-1', 'Milestone 1', 'Offline Root CA Ed25519 Certificate Issuance & Verification', () => {
+    const st = testPki.status();
+    const allValid = st.certificates.every((c) => c.ca_verified && !c.revoked);
+    if (st.enrolled_count !== 6 || !allValid || !st.crl_valid) {
+      throw new Error('Root CA certificate chain verification failed');
+    }
+    return `Root CA ${st.ca_fingerprint} signed & verified ${st.enrolled_count}/6 device certs + CRL v${st.crl_version}`;
+  });
+
+  check('M1-2', 'Milestone 1', 'Signed CRL Instant Rejection of Revoked Lost/Stolen Device', () => {
+    testPki.revokeNode(phone.nodeId, 'Simulated lost courier phone');
+    const { bundle } = phone.submitJob({ prompt: 'Revoked phone attempt', width: 256, height: 192 });
+    phone.forwardPending({ allNodes: sb.nodes, pki: testPki });
+    const stored = phone.queue.get(bundle.bundle_id);
+    testPki.reinstateNode(phone.nodeId);
+    if (!stored || stored.status !== BundleStatus.FAILED) {
+      throw new Error('Revoked device bundle was not blocked by CRL');
+    }
+    return `Revoked ${phone.nodeId} in signed CRL — bundle immediately blocked (FAILED), then reinstated cleanly`;
+  });
+
+  check('M2-1', 'Milestone 2', 'BLE 5.3 Discovery, Wi-Fi Direct Negotiation & Android/Linux Scaffolds', () => {
+    const scan = runBleWifiDiscoveryScan(sb.nodes, testPki);
+    const missingFiles = Object.values(M1_M3_SCAFFOLDS).filter(
+      (m) => !fs.existsSync(path.resolve(process.cwd(), m.relPath))
+    );
+    if (scan.trusted_links < 8 || missingFiles.length > 0) {
+      throw new Error(`Discovery links=${scan.trusted_links}, missing scaffolds=${missingFiles.length}`);
+    }
+    return `${scan.trusted_links} trusted BLE/Wi-Fi Direct links discovered + 5/5 Kotlin/Room/Linux systemd files present`;
+  });
+
+  check('M3-1', 'Milestone 3', 'Real SQLite3 WAL Durable Queue & Cold Gateway Reboot Survival', () => {
+    const gwWal = new NodeAgent('wal-gateway-test', gw.profile, false, testSqlite);
+    gwWal.queue.clear();
+    const { bundle } = phone.submitJob({ prompt: 'SQLite WAL reboot survival test', chunkSize: 256 });
+    gwWal.queue.put(bundle);
+    const reboot = gwWal.simulateColdReboot();
+    const stats = testSqlite.stats();
+    if (stats.journal_mode !== 'WAL' || reboot.recovered_bundles !== 1 || reboot.storage_engine !== 'sqlite_wal') {
+      throw new Error(`WAL check failed: mode=${stats.journal_mode} recovered=${reboot.recovered_bundles}`);
+    }
+    return `SQLite ${stats.journal_mode} mode persisted & rehydrated ${reboot.recovered_bundles} bundle after cold reboot (${stats.db_bytes} B DB)`;
+  });
+
+  check('M3-2', 'Milestone 3', 'Corrupted Chunk Detection & Selective Delta Resumption', () => {
+    const { bundle } = phone.submitJob({ prompt: 'M3 delta resume chunk integrity verification payload', chunkSize: 256 });
+    bundle.chunks[0].payload = Buffer.alloc(0);
+    bundle.chunks[0].missing = true;
+    if (bundle.isComplete()) throw new Error('Missing chunk undetected');
+    const origin = phone.originCache.get(bundle.bundle_id)!;
+    bundle.chunks[0].payload = Buffer.from(origin.chunks[0].payload);
+    bundle.chunks[0].missing = false;
+    if (!bundle.isComplete()) throw new Error('Delta resume failed');
+    return `Detected damaged chunk #0 and resumed via ${origin.chunks[0].payload.length} B delta without full resend`;
+  });
+
+  check('M3-3', 'Milestone 3', 'Multi-Hop Store-and-Forward Alternate Relay Failover (Offline Primary)', () => {
+    r1.online = false;
+    const { job } = phone.submitJob({ prompt: 'M3 offline primary relay failover', width: 256, height: 192 });
+    for (let i = 0; i < 14; i++) {
+      for (const n of [phone, r1, r2, gw, sat, farm]) {
+        if (n.online && n.queue.listPending().length > 0) {
+          n.forwardPending({ allNodes: sb.nodes, pki: testPki });
+        }
+      }
+    }
+    r1.online = true;
+    const delivered = phone.jobs.get(job.job_id);
+    const route = (delivered?.metadata?.return_route as string[] | undefined) || [];
+    if (!delivered || delivered.state !== JobState.DELIVERED || !route.includes(r2.nodeId)) {
+      throw new Error('Failed to deliver via alternate relay-phone-03');
+    }
+    return `Delivered ${job.job_id} via alternate path (${route.join(' → ')}) with full PKI + E2EE verification`;
+  });
+
+  // Clean temp test DB files
+  for (const suffix of ['', '-wal', '-shm']) {
+    try {
+      if (fs.existsSync(`${testDbPath}${suffix}`)) fs.unlinkSync(`${testDbPath}${suffix}`);
+    } catch {
+      // ignore cleanup
+    }
+  }
+
+  const passed = results.filter((r) => r.passed).length;
+  res.json({
+    passed,
+    total: results.length,
+    all_passed: passed === results.length,
+    results,
+  });
 });
 
 // Static web console

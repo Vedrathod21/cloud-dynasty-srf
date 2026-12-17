@@ -246,6 +246,58 @@
     promptEl.select();
   });
 
+  // Cloud Dynasty Entrance, Light Realm, Seven Pillars & Footer Navigation Wiring
+  const btnEntranceConsole = document.getElementById('btn-entrance-console');
+  if (btnEntranceConsole) {
+    btnEntranceConsole.addEventListener('click', () => {
+      const promptEl = document.getElementById('mesh-prompt');
+      if (promptEl) {
+        promptEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        promptEl.focus();
+      }
+    });
+  }
+  const btnEntranceLight = document.getElementById('btn-entrance-light-realm');
+  if (btnEntranceLight) {
+    btnEntranceLight.addEventListener('click', () => {
+      const lr = document.getElementById('light-realm');
+      if (lr) lr.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  const btnDiscoverVision = document.getElementById('btn-discover-vision');
+  if (btnDiscoverVision) {
+    btnDiscoverVision.addEventListener('click', () => {
+      switchView('architecture');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+  document.querySelectorAll('.cd-pillar-card[data-pillar-view]').forEach((card) => {
+    card.addEventListener('click', () => {
+      switchView(card.dataset.pillarView);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+  document.querySelectorAll('.dynasty-footer-link[data-footer-view]').forEach((link) => {
+    link.addEventListener('click', () => {
+      switchView(link.dataset.footerView);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  // Subtle Celestial Scroll Progress Indicator (compositor-only scaleX)
+  const progressBar = document.getElementById('celestial-progress-bar');
+  if (progressBar) {
+    const updateProgress = () => {
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const ratio = docHeight > 0 ? Math.min(1, Math.max(0, scrollTop / docHeight)) : 0;
+      progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    window.addEventListener('resize', updateProgress, { passive: true });
+    updateProgress();
+  }
+
   document.querySelectorAll('#workload-selector .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.workload = btn.dataset.workload;
@@ -304,14 +356,14 @@
       const bothOnline = Boolean(nA?.online && nB?.online);
       const hasTraffic = (nA?.pending_bundles || 0) > 0 || (nB?.pending_bundles || 0) > 0;
       const strokeColor = !bothOnline
-        ? '#3b242c'
+        ? '#452831'
         : isSat
           ? satUp
-            ? '#f59e0b'
-            : '#f87171'
+            ? '#C8A96B'
+            : '#E07A82'
           : hasTraffic
-            ? '#f59e0b'
-            : '#2d3b54';
+            ? '#C8A96B'
+            : '#252F3D';
       const dash = !bothOnline ? '2 6' : isSat ? '6 5' : hasTraffic ? 'none' : '3 4';
       const midX = (a.x + b.x) / 2;
       const midY = (a.y + b.y) / 2 - 9;
@@ -321,14 +373,14 @@
           stroke="${strokeColor}" stroke-width="${hasTraffic && bothOnline ? 2.4 : 1.5}"
           stroke-dasharray="${dash}" />
         <text x="${midX}" y="${midY}" text-anchor="middle"
-          fill="${!bothOnline ? '#7a4a55' : isSat && !satUp ? '#f87171' : '#8595ad'}"
+          fill="${!bothOnline ? '#8F5863' : isSat && !satUp ? '#E07A82' : '#929CAB'}"
           font-family="IBM Plex Mono, monospace" font-size="9.5">${esc(label)}</text>
       `;
     }
 
     const orbitArc = `
-      <path d="M 410 116 Q 625 14 840 116" fill="none" stroke="#1e283a" stroke-width="1" stroke-dasharray="3 5" />
-      <text x="625" y="24" text-anchor="middle" fill="${satUp ? '#34d399' : '#f87171'}"
+      <path d="M 410 116 Q 625 14 840 116" fill="none" stroke="#252F3D" stroke-width="1" stroke-dasharray="3 5" />
+      <text x="625" y="24" text-anchor="middle" fill="${satUp ? '#C8A96B' : '#E07A82'}"
         font-family="IBM Plex Mono, monospace" font-size="10">
         LEO ORBIT 550 KM · ${satUp ? 'CONTACT WINDOW OPEN' : 'BLACKOUT (DTN HOLD)'}
       </text>
@@ -342,31 +394,31 @@
       const hasPending = n.pending_bundles > 0;
       const hasFault = n.corrupted_bundles > 0;
       const ringColor = !n.online
-        ? '#f87171'
+        ? '#E07A82'
         : hasFault
-          ? '#f87171'
+          ? '#E07A82'
           : selected
-            ? '#f59e0b'
+            ? '#C8A96B'
             : hasPending
-              ? '#38bdf8'
-              : '#334460';
+              ? '#689CD2'
+              : '#315D91';
 
       const centerLabel = !n.online ? 'OFF' : hasPending ? `${n.pending_bundles}Q` : `0${idx + 1}`;
       nodesSvg += `
         <g class="svg-node" data-node-id="${esc(n.node_id)}" style="cursor:pointer;">
           <circle cx="${c.x}" cy="${c.y}" r="${selected ? 23 : 19}"
-            fill="${n.online ? '#0e131d' : '#1b1116'}" stroke="${ringColor}" stroke-width="${selected ? 2.5 : 1.7}" />
+            fill="${n.online ? '#080F1D' : '#1B1116'}" stroke="${ringColor}" stroke-width="${selected ? 2.4 : 1.6}" />
           <text x="${c.x}" y="${c.y + 4}" text-anchor="middle"
-            fill="${!n.online || hasFault ? '#f87171' : hasPending ? '#f59e0b' : '#edf2f8'}"
+            fill="${!n.online || hasFault ? '#E07A82' : hasPending ? '#DFC388' : '#F4F3EF'}"
             font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600">
             ${centerLabel}
           </text>
           <text x="${c.x}" y="${c.y + 36}" text-anchor="middle"
-            fill="${n.online ? '#edf2f8' : '#9c6b74'}" font-family="IBM Plex Sans, sans-serif" font-size="11" font-weight="600">
+            fill="${n.online ? '#F4F3EF' : '#A66F79'}" font-family="Manrope, sans-serif" font-size="11" font-weight="600">
             ${esc(c.short)}
           </text>
           <text x="${c.x}" y="${c.y + 49}" text-anchor="middle"
-            fill="#8190a8" font-family="IBM Plex Mono, monospace" font-size="9">
+            fill="#929CAB" font-family="IBM Plex Mono, monospace" font-size="9">
             ${esc(n.node_id)}
           </text>
         </g>
@@ -377,9 +429,10 @@
       <svg viewBox="0 0 870 282" role="img" aria-label="Dual-Relay Sneakernet and LEO Satellite Topology">
         <defs>
           <pattern id="grid-bg" width="32" height="32" patternUnits="userSpaceOnUse">
-            <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#111826" stroke-width="1" />
+            <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#101827" stroke-width="1" />
           </pattern>
         </defs>
+        <rect width="870" height="282" fill="#030509" />
         <rect width="870" height="282" fill="url(#grid-bg)" />
         ${orbitArc}
         ${linksSvg}
@@ -685,8 +738,8 @@
 
     let bars = '';
     if (sat.always_on) {
-      bars = `<rect x="48" y="34" width="772" height="36" fill="rgba(52,211,153,0.22)" stroke="#34d399" stroke-width="1.5" />
-              <text x="434" y="56" text-anchor="middle" fill="#34d399" font-family="IBM Plex Mono, monospace" font-size="11">TERRESTRIAL ALWAYS-ON MODE · CONTINUOUS LINK</text>`;
+      bars = `<rect x="48" y="34" width="772" height="36" fill="rgba(94,194,154,0.18)" stroke="#5EC29A" stroke-width="1.5" />
+              <text x="434" y="56" text-anchor="middle" fill="#5EC29A" font-family="IBM Plex Mono, monospace" font-size="11">TERRESTRIAL ALWAYS-ON MODE · CONTINUOUS LINK</text>`;
     } else {
       windows.forEach((w) => {
         const relStart = Math.max(0, w.start - now);
@@ -697,10 +750,10 @@
         const active = Boolean(w.active);
         bars += `
           <rect x="${x.toFixed(1)}" y="34" width="${width.toFixed(1)}" height="36"
-            fill="${active ? 'rgba(245,158,11,0.32)' : 'rgba(56,189,248,0.18)'}"
-            stroke="${active ? '#f59e0b' : '#38bdf8'}" stroke-width="1.5" />
+            fill="${active ? 'rgba(200,169,107,0.28)' : 'rgba(49,93,145,0.28)'}"
+            stroke="${active ? '#C8A96B' : '#689CD2'}" stroke-width="1.5" />
           <text x="${(x + width / 2).toFixed(1)}" y="56" text-anchor="middle"
-            fill="${active ? '#fbbf24' : '#7dd3fc'}" font-family="IBM Plex Mono, monospace" font-size="9.5">
+            fill="${active ? '#DFC388' : '#D9E0E8'}" font-family="IBM Plex Mono, monospace" font-size="9.5">
             ${active ? 'ACTIVE' : `${Math.round(relStart)}s`}
           </text>
         `;
@@ -711,18 +764,18 @@
     for (let m = 0; m <= 30; m += 5) {
       const x = 48 + (m / 30) * 772;
       ticks += `
-        <line x1="${x}" y1="74" x2="${x}" y2="82" stroke="#2d3b54" />
-        <text x="${x}" y="96" text-anchor="middle" fill="#8190a8" font-family="IBM Plex Mono, monospace" font-size="10">T+${m}m</text>
+        <line x1="${x}" y1="74" x2="${x}" y2="82" stroke="#252F3D" />
+        <text x="${x}" y="96" text-anchor="middle" fill="#929CAB" font-family="IBM Plex Mono, monospace" font-size="10">T+${m}m</text>
       `;
     }
 
     el.innerHTML = `
       <svg viewBox="0 0 860 112" role="img" aria-label="LEO Satellite Contact Window Timeline">
-        <rect width="860" height="112" fill="#080b12" />
-        <text x="48" y="20" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="10">
-          NEXT 30-MINUTE LEO ORBITAL PASS WINDOWS (AMBER = ACTIVE PASS, CYAN = SCHEDULED PASS)
+        <rect width="860" height="112" fill="#030509" />
+        <text x="48" y="20" fill="#AAB7C8" font-family="IBM Plex Mono, monospace" font-size="10">
+          NEXT 30-MINUTE LEO ORBITAL PASS WINDOWS (GOLD = ACTIVE PASS · COSMIC BLUE = SCHEDULED PASS)
         </text>
-        <rect x="48" y="34" width="772" height="36" fill="#0d1320" stroke="#1e283a" />
+        <rect x="48" y="34" width="772" height="36" fill="#080F1D" stroke="#252F3D" />
         ${bars}
         ${ticks}
       </svg>
@@ -1871,10 +1924,10 @@
     if (!kg || !kg.nodes) return;
     const byId = Object.fromEntries(kg.nodes.map((n) => [n.id, n]));
     const colStyle = {
-      profession: { stroke: '#f59e0b', fill: '#15120c', text: '#fbbf24' },
-      technology: { stroke: '#38bdf8', fill: '#0b1622', text: '#7dd3fc' },
-      module: { stroke: '#34d399', fill: '#0a1914', text: '#6ee7b7' },
-      deliverable: { stroke: '#e2e8f0', fill: '#141b29', text: '#edf2f8' },
+      profession: { stroke: '#C8A96B', fill: '#14120E', text: '#DFC388' },
+      technology: { stroke: '#315D91', fill: '#0A1322', text: '#8DB8E6' },
+      module: { stroke: '#6550A0', fill: '#120F20', text: '#B9A7E6' },
+      deliverable: { stroke: '#AAB7C8', fill: '#101827', text: '#F4F3EF' },
     };
 
     const edgesSvg = (kg.edges || [])
@@ -1885,7 +1938,7 @@
         const x1 = a.x + 84;
         const x2 = b.x - 84;
         const cx = (x1 + x2) / 2;
-        return `<path d="M ${x1} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${x2} ${b.y}" fill="none" stroke="#2d3b54" stroke-width="1.4" />`;
+        return `<path d="M ${x1} ${a.y} C ${cx} ${a.y}, ${cx} ${b.y}, ${x2} ${b.y}" fill="none" stroke="#252F3D" stroke-width="1.4" />`;
       })
       .join('');
 
@@ -1894,7 +1947,7 @@
         const st = colStyle[n.group] || colStyle.module;
         return `
           <g>
-            <rect x="${n.x - 84}" y="${n.y - 18}" width="168" height="36" rx="4"
+            <rect x="${n.x - 84}" y="${n.y - 18}" width="168" height="36" rx="8"
               fill="${st.fill}" stroke="${st.stroke}" stroke-width="1.3" />
             <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="${st.text}"
               font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500">
@@ -1907,11 +1960,11 @@
 
     el.innerHTML = `
       <svg viewBox="0 0 920 376" role="img" aria-label="Cloud Dynasty Knowledge Graph">
-        <rect width="920" height="376" fill="#080b12" />
-        <text x="105" y="20" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">PROFESSIONS</text>
-        <text x="345" y="20" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">TECHNOLOGIES</text>
-        <text x="590" y="20" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">SYSTEM MODULES</text>
-        <text x="810" y="20" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">DELIVERABLES</text>
+        <rect width="920" height="376" fill="#030509" />
+        <text x="105" y="20" text-anchor="middle" fill="#C8A96B" font-family="IBM Plex Mono, monospace" font-size="9.5">PROFESSIONS</text>
+        <text x="345" y="20" text-anchor="middle" fill="#689CD2" font-family="IBM Plex Mono, monospace" font-size="9.5">TECHNOLOGIES</text>
+        <text x="590" y="20" text-anchor="middle" fill="#B9A7E6" font-family="IBM Plex Mono, monospace" font-size="9.5">SYSTEM MODULES</text>
+        <text x="810" y="20" text-anchor="middle" fill="#D9E0E8" font-family="IBM Plex Mono, monospace" font-size="9.5">DELIVERABLES</text>
         ${edgesSvg}
         ${nodesSvg}
       </svg>
@@ -1957,20 +2010,20 @@
       .map((b, i) => {
         const y = 26 + i * 40;
         const barW = Math.max(14, Math.round((b.daily_wh / maxWh) * 460));
-        const fill = i === 3 ? '#f59e0b' : '#38bdf8';
+        const fill = i === 3 ? '#C8A96B' : '#315D91';
         return `
-          <text x="16" y="${y + 15}" fill="#cbd5e1" font-family="IBM Plex Sans, sans-serif" font-size="11">${esc(b.subsystem)}</text>
-          <rect x="278" y="${y + 2}" width="${barW}" height="18" rx="3" fill="${fill}" fill-opacity="0.78" />
-          <text x="${288 + barW}" y="${y + 15}" fill="#edf2f8" font-family="IBM Plex Mono, monospace" font-size="10.5">${b.daily_wh} Wh/d (${b.avg_watts} W avg)</text>
+          <text x="16" y="${y + 15}" fill="#D9E0E8" font-family="Manrope, sans-serif" font-size="11">${esc(b.subsystem)}</text>
+          <rect x="278" y="${y + 2}" width="${barW}" height="18" rx="4" fill="${fill}" fill-opacity="0.86" />
+          <text x="${288 + barW}" y="${y + 15}" fill="#F4F3EF" font-family="IBM Plex Mono, monospace" font-size="10.5">${b.daily_wh} Wh/d (${b.avg_watts} W avg)</text>
         `;
       })
       .join('');
 
     document.getElementById('intel-energy-svg').innerHTML = `
       <svg viewBox="0 0 880 194" role="img" aria-label="Daily Energy Consumption Breakdown">
-        <rect width="880" height="194" fill="#080b12" />
-        <text x="16" y="16" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">
-          ESTIMATED DAILY ENERGY BUDGET BY SUBSYSTEM (BLUE = OFF-GRID SOLAR FIELD · AMBER = GROUND GPU FARM)
+        <rect width="880" height="194" fill="#030509" />
+        <text x="16" y="16" fill="#AAB7C8" font-family="IBM Plex Mono, monospace" font-size="9.5">
+          ESTIMATED DAILY ENERGY BUDGET BY SUBSYSTEM (COSMIC BLUE = OFF-GRID SOLAR FIELD · DYNASTY GOLD = GROUND GPU FARM)
         </text>
         ${bars}
       </svg>
@@ -2434,14 +2487,14 @@
         const isActive = activeEdges.has(`${aId}->${bId}`) || activeEdges.has(`${bId}->${aId}`);
         const targetOffline = b.kind === 'gs' && gsOnline[bId] === false;
         const stroke = isActive
-          ? '#f59e0b'
+          ? '#C8A96B'
           : targetOffline
-            ? '#3b242c'
+            ? '#452831'
             : isOisl
-              ? '#38bdf8'
-              : '#243247';
+              ? '#689CD2'
+              : '#252F3D';
         const dash = isActive ? 'none' : isOisl ? '5 4' : '3 4';
-        return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="${isActive ? 2.8 : isOisl ? 1.5 : 1.2}" stroke-dasharray="${dash}" />`;
+        return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="${isActive ? 2.6 : isOisl ? 1.5 : 1.2}" stroke-dasharray="${dash}" />`;
       })
       .join('');
 
@@ -2449,12 +2502,12 @@
       .map(([id, c]) => {
         const inPath = pathArr.includes(id);
         const offline = c.kind === 'gs' && gsOnline[id] === false;
-        const fill = offline ? '#1b1116' : inPath ? '#1b1509' : '#0e131d';
-        const stroke = offline ? '#f87171' : inPath ? '#f59e0b' : c.kind === 'sat' ? '#38bdf8' : '#334460';
+        const fill = offline ? '#1B1116' : inPath ? '#18140C' : '#080F1D';
+        const stroke = offline ? '#E07A82' : inPath ? '#C8A96B' : c.kind === 'sat' ? '#315D91' : '#252F3D';
         return `
           <g>
-            <rect x="${c.x - 74}" y="${c.y - 16}" width="148" height="32" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="${inPath ? 2.2 : 1.3}" />
-            <text x="${c.x}" y="${c.y + 4}" text-anchor="middle" fill="${offline ? '#f87171' : inPath ? '#fbbf24' : '#edf2f8'}" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500">
+            <rect x="${c.x - 74}" y="${c.y - 16}" width="148" height="32" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${inPath ? 2.1 : 1.3}" />
+            <text x="${c.x}" y="${c.y + 4}" text-anchor="middle" fill="${offline ? '#E07A82' : inPath ? '#DFC388' : '#F4F3EF'}" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="500">
               ${esc(c.label)}${offline ? ' [OFF]' : ''}
             </text>
           </g>
@@ -2464,10 +2517,10 @@
 
     el.innerHTML = `
       <svg viewBox="0 0 880 310" role="img" aria-label="Milestone 10 Global LEO OISL and Multi-Region Ground Topology">
-        <rect width="880" height="310" fill="#080b12" />
-        <text x="100" y="22" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">REMOTE EDGE REGIONS</text>
-        <text x="445" y="22" text-anchor="middle" fill="#7dd3fc" font-family="IBM Plex Mono, monospace" font-size="9.5">LEO CONSTELLATION · 10 GBPS OPTICAL ISL RING</text>
-        <text x="770" y="22" text-anchor="middle" fill="#9aa7bd" font-family="IBM Plex Mono, monospace" font-size="9.5">FEDERATED GROUND STATIONS</text>
+        <rect width="880" height="310" fill="#030509" />
+        <text x="100" y="22" text-anchor="middle" fill="#AAB7C8" font-family="IBM Plex Mono, monospace" font-size="9.5">REMOTE EDGE REGIONS</text>
+        <text x="445" y="22" text-anchor="middle" fill="#689CD2" font-family="IBM Plex Mono, monospace" font-size="9.5">LEO CONSTELLATION · 10 GBPS OPTICAL ISL RING</text>
+        <text x="770" y="22" text-anchor="middle" fill="#AAB7C8" font-family="IBM Plex Mono, monospace" font-size="9.5">FEDERATED GROUND STATIONS</text>
         ${linksSvg}
         ${nodesSvg}
       </svg>

@@ -688,9 +688,9 @@ export function generateWorkloadRender(
     renderProceduralScene(pixels, safeW, safeH, seedHex, workload, 0);
   }
 
-  fillRectAlpha(pixels, safeW, safeH, 0, 0, safeW - 1, 52, [7, 9, 14], 0.72);
-  fillRectAlpha(pixels, safeW, safeH, 0, safeH - 64, safeW - 1, safeH - 1, [7, 9, 14], 0.78);
-  drawRectOutline(pixels, safeW, safeH, 4, 4, safeW - 5, safeH - 5, 2, [245, 158, 11]);
+  fillRectAlpha(pixels, safeW, safeH, 0, 0, safeW - 1, 52, [8, 15, 29], 0.78);
+  fillRectAlpha(pixels, safeW, safeH, 0, safeH - 64, safeW - 1, safeH - 1, [8, 15, 29], 0.82);
+  drawRectOutline(pixels, safeW, safeH, 4, 4, safeW - 5, safeH - 5, 2, [200, 169, 107]);
 
   const engineLabel =
     workload === 'video_generation'
@@ -699,8 +699,8 @@ export function generateWorkloadRender(
         ? 'BLENDER CYCLES CUDA'
         : 'COMFYUI DIFFUSION ENGINE';
 
-  drawText(pixels, safeW, safeH, 16, 14, `CLOUD DYNASTY · ${engineLabel}`, 1, [245, 195, 95]);
-  drawText(pixels, safeW, safeH, 16, 30, `JOB ${jobId} · ${safeW}×${safeH} · ${workerLabel}`, 1, [205, 215, 232]);
+  drawText(pixels, safeW, safeH, 16, 14, `CLOUD DYNASTY · ${engineLabel}`, 1, [200, 169, 107]);
+  drawText(pixels, safeW, safeH, 16, 30, `JOB ${jobId} · ${safeW}×${safeH} · ${workerLabel}`, 1, [217, 224, 232]);
 
   const maxChars = Math.max(24, Math.floor((safeW - 32) / 6));
   const clipped = prompt.length > maxChars * 2 ? `${prompt.slice(0, maxChars * 2 - 3)}...` : prompt;

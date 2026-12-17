@@ -9,18 +9,46 @@
   <meta property="og:description" content="Cloud Dynasty Research Prototype — Offline-first phone-to-phone store-and-forward DTN mesh bridged via LEO satellite uplink to a hybrid own + cloud GPU render farm." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <!-- Strict 3-Zone Top Bar Contract -->
+  <!-- Celestial Scroll Progress Indicator -->
+  <div class="celestial-progress-track" aria-hidden="true">
+    <div class="celestial-progress-bar" id="celestial-progress-bar"></div>
+  </div>
+
+  <!-- Strict 3-Zone Top Bar Contract · Transparent Midnight Glass -->
   <header class="topbar">
-    <a href="#mission" class="topbar-brand" id="brand-home">Cloud Dynasty</a>
+    <a href="#mission" class="topbar-brand" id="brand-home" aria-label="Cloud Dynasty — Return to Mission Control">
+      <svg class="cd-emblem" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="cd-silver-grad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#F4F3EF" />
+            <stop offset="55%" stop-color="#D9E0E8" />
+            <stop offset="100%" stop-color="#AAB7C8" />
+          </linearGradient>
+          <linearGradient id="cd-gold-grad" x1="6" y1="6" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#DFC388" />
+            <stop offset="100%" stop-color="#C8A96B" />
+          </linearGradient>
+        </defs>
+        <g class="cd-emblem-orbit">
+          <circle cx="18" cy="18" r="15.5" stroke="url(#cd-silver-grad)" stroke-opacity="0.34" stroke-width="1" stroke-dasharray="18 7 4 7" />
+          <circle cx="18" cy="2.5" r="1.5" fill="#C8A96B" />
+        </g>
+        <path d="M8.5 22.2C8.5 18.8 11.1 16.2 14.3 16.2C15.4 13.7 17.8 12.1 20.6 12.1C24.2 12.1 27.1 14.9 27.4 18.4C28.8 19.1 29.7 20.5 29.7 22.1C29.7 24.4 27.9 26.2 25.6 26.2H12.4C10.2 26.2 8.5 24.4 8.5 22.2Z" stroke="url(#cd-silver-grad)" stroke-width="1.35" stroke-linejoin="round" />
+        <g class="cd-emblem-core">
+          <path d="M18 7.5L21 12.2L18 16.9L15 12.2L18 7.5Z" stroke="url(#cd-gold-grad)" stroke-width="1.2" fill="rgba(200,169,107,0.18)" />
+        </g>
+      </svg>
+      Cloud Dynasty
+    </a>
     <nav class="topbar-nav" aria-label="Primary Navigation">
       <button class="nav-link active" data-view="mission">Mission Control</button>
       <button class="nav-link" data-view="satellite">Satellite Link</button>
       <button class="nav-link" data-view="farm">Hybrid GPU Farm</button>
-      <button class="nav-link" data-view="security">Security &amp; M1–M3</button>
+      <button class="nav-link" data-view="security">Security</button>
       <button class="nav-link" data-view="intelligence">Intelligence Lab</button>
       <button class="nav-link" data-view="architecture">Master Blueprint</button>
     </nav>
@@ -32,12 +60,42 @@
   <main class="workspace">
     <!-- VIEW 1: MISSION CONTROL -->
     <section id="view-mission" class="view-section active">
+      <!-- 01 · THE ENTRANCE -->
+      <div class="cd-entrance">
+        <div>
+          <div class="cd-entrance-kicker">
+            <span>01 · THE ENTRANCE</span>
+            <span class="meta-sep">/</span>
+            <span>SNEAKERNET RENDER FARM</span>
+            <span class="meta-sep">/</span>
+            <span>FOUNDING PHILOSOPHY</span>
+          </div>
+          <h1 class="cd-entrance-title">
+            We were never made to fit the sky.
+            <em>We were made to redefine infinity.</em>
+          </h1>
+          <p class="cd-entrance-sub">
+            Offline-first phone-to-phone store-and-forward DTN mesh bridged over intermittent LEO satellite windows to a sovereign Hybrid Own + Cloud GPU Render Farm.
+          </p>
+        </div>
+        <div class="cd-entrance-aside">
+          <div class="cd-signature-block">
+            <div class="cd-signature-tagline">Beyond Boundaries, Beyond Time.</div>
+            <div class="cd-signature-meta">BUILT ON VISION · UNITED BY PURPOSE · DEFINED BY INFINITY</div>
+          </div>
+          <div class="cd-entrance-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-entrance-console">Open Workbench</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-entrance-light-realm">The Light Realm ↘</button>
+          </div>
+        </div>
+      </div>
+
       <div class="kpi-strip" id="mission-kpis"></div>
 
       <div class="split-console">
         <aside class="panel">
           <div class="panel-header">
-            <h1 class="panel-title">Job Submission Workbench</h1>
+            <h2 class="panel-title">Job Submission Workbench</h2>
           </div>
 
           <div class="field">
@@ -1195,9 +1253,134 @@
     </section>
   </main>
 
-  <footer class="footer">
-    <span>Cloud Dynasty · Sneakernet Render Farm — Master Engineering Blueprint</span>
-    <span>No traditional internet required at the user edge · Compute can be centralized, connectivity does not have to be</span>
+  <!-- 05 · THE LIGHT REALM — SIGNATURE CONTRAST DIMENSION -->
+  <section class="light-realm" id="light-realm" aria-label="The Light Realm — Cloud Dynasty Philosophy and Seven Pillars">
+    <div class="light-realm-inner">
+      <div class="light-realm-top">
+        <div>
+          <div class="light-realm-marker">A DIFFERENT DIMENSION · 05</div>
+          <h2 class="light-realm-headline">
+            Not everything extraordinary lives in darkness.
+            <em>Some things are born in light.</em>
+          </h2>
+        </div>
+        <div>
+          <p class="light-realm-copy">
+            A space dedicated to clarity, imagination and the limitless possibilities of creation. Infinite Possibilities, One Eternal Dynasty — uniting celestial infrastructure with human ingenuity where conventional networks end.
+          </p>
+          <button type="button" class="btn-light-realm" id="btn-discover-vision">
+            DISCOVER THE VISION <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="pillars-header">
+        <h3 class="pillars-title">The Seven Pillars of Cloud Dynasty</h3>
+        <span class="pillars-sub">ROYAL IN PRESENCE · FUTURISTIC IN EXECUTION · ETERNAL IN IDENTITY</span>
+      </div>
+
+      <div class="pillars-grid">
+        <button type="button" class="cd-pillar-card" data-pillar-view="mission">
+          <div>
+            <div class="cd-pillar-num">01</div>
+            <div class="cd-pillar-name">THE ENTRANCE</div>
+            <div class="cd-pillar-subtitle">The Dynasty Begins</div>
+          </div>
+          <div class="cd-pillar-desc">Signature identity, live Sneakernet mission workbench, and multi-hop DTN console.</div>
+        </button>
+
+        <button type="button" class="cd-pillar-card" data-pillar-view="intelligence">
+          <div>
+            <div class="cd-pillar-num">02</div>
+            <div class="cd-pillar-name">THE IDENTITY</div>
+            <div class="cd-pillar-subtitle">The DNA of a Dynasty</div>
+          </div>
+          <div class="cd-pillar-desc">Multi-professional intelligence engine, founding principles, and autonomous engineering synthesis.</div>
+        </button>
+
+        <button type="button" class="cd-pillar-card" data-pillar-view="architecture">
+          <div>
+            <div class="cd-pillar-num">03</div>
+            <div class="cd-pillar-name">THE EMPIRE</div>
+            <div class="cd-pillar-subtitle">The Ecosystem</div>
+          </div>
+          <div class="cd-pillar-desc">8-layer architecture, 12 specialized teams, 5 departments, and interconnected space ventures.</div>
+        </button>
+
+        <button type="button" class="cd-pillar-card" data-pillar-view="farm">
+          <div>
+            <div class="cd-pillar-num">04</div>
+            <div class="cd-pillar-name">THE CREATION</div>
+            <div class="cd-pillar-subtitle">Ideas Into Reality</div>
+          </div>
+          <div class="cd-pillar-desc">Hybrid Own + Cloud GPU Farm turning encrypted edge prompts into AI imagery, video, and 3D renders.</div>
+        </button>
+
+        <button type="button" class="cd-pillar-card" data-pillar-view="satellite">
+          <div>
+            <div class="cd-pillar-num">05</div>
+            <div class="cd-pillar-name">THE VISION</div>
+            <div class="cd-pillar-subtitle">Beyond the Horizon</div>
+          </div>
+          <div class="cd-pillar-desc">LEO orbital contact windows, optical inter-satellite relays, and borderless global compute.</div>
+        </button>
+
+        <button type="button" class="cd-pillar-card" data-pillar-view="security">
+          <div>
+            <div class="cd-pillar-num">06</div>
+            <div class="cd-pillar-name">THE LEGACY</div>
+            <div class="cd-pillar-subtitle">Stories That Remain</div>
+          </div>
+          <div class="cd-pillar-desc">Zero-Trust Ed25519 PKI, AES-256-GCM encryption, fault resilience, and 48/48 verified milestones.</div>
+        </button>
+
+        <button type="button" class="cd-pillar-card" data-pillar-view="architecture">
+          <div>
+            <div class="cd-pillar-num">07</div>
+            <div class="cd-pillar-name">THE CONNECTION</div>
+            <div class="cd-pillar-subtitle">Enter the Dynasty</div>
+          </div>
+          <div class="cd-pillar-desc">Master engineering reports, federated ground stations, and global ecosystem deployment.</div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 07 · MONUMENTAL DYNASTY WORDMARK FOOTER -->
+  <footer class="dynasty-footer">
+    <div class="dynasty-footer-inner">
+      <div class="dynasty-footer-top">
+        <div>
+          <div class="dynasty-manifesto-kicker">THE DYNASTY MANIFESTO · BEYOND BOUNDARIES. BEYOND TIME.</div>
+          <p class="dynasty-manifesto-quote">Built on Vision, United by Purpose, Defined by Infinity.</p>
+          <div class="dynasty-manifesto-lines">
+            <span>The Future Has No Ceiling.</span>
+            <span aria-hidden="true">·</span>
+            <span>An Empire of Infinite Possibilities.</span>
+            <span aria-hidden="true">·</span>
+            <span>Where Vision Becomes Legacy.</span>
+            <span aria-hidden="true">·</span>
+            <span>Born Beyond the Ordinary.</span>
+          </div>
+        </div>
+
+        <div class="dynasty-footer-nav" aria-label="Footer Navigation">
+          <button type="button" class="dynasty-footer-link" data-footer-view="mission">Mission Control</button>
+          <button type="button" class="dynasty-footer-link" data-footer-view="satellite">Satellite Link</button>
+          <button type="button" class="dynasty-footer-link" data-footer-view="farm">Hybrid GPU Farm</button>
+          <button type="button" class="dynasty-footer-link" data-footer-view="security">Security</button>
+          <button type="button" class="dynasty-footer-link" data-footer-view="intelligence">Intelligence Lab</button>
+          <button type="button" class="dynasty-footer-link" data-footer-view="architecture">Master Blueprint</button>
+        </div>
+      </div>
+
+      <div class="monumental-wordmark" aria-hidden="true">CLOUD DYNASTY</div>
+
+      <div class="dynasty-footer-bottom">
+        <span>CLOUD DYNASTY — BEYOND BOUNDARIES. BEYOND TIME.</span>
+        <span>INFINITE POSSIBILITIES, ONE ETERNAL DYNASTY · SNEAKERNET RENDER FARM</span>
+      </div>
+    </div>
   </footer>
 
   <script src="/app.js"></script>

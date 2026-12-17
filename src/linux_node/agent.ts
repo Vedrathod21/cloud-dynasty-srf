@@ -49,14 +49,30 @@ export class NodeAgent {
   readonly originCache = new Map<string, Bundle>();
   readonly processedBundleIds = new Set<string>();
   online = true;
+  rebootCount = 0;
 
-  constructor(nodeId: string, profile: NodeHardwareProfile, isRenderWorker = false) {
+  constructor(
+    nodeId: string,
+    profile: NodeHardwareProfile,
+    isRenderWorker = false,
+    queueStorageFile?: string
+  ) {
     this.nodeId = nodeId;
     this.profile = profile;
     this.isRenderWorker = isRenderWorker;
     this.identity = generateIdentity(nodeId);
-    this.queue = new PersistentQueue();
+    this.queue = new PersistentQueue(queueStorageFile);
     this.jobs = new JobRegistry();
+  }
+
+  simulateColdReboot(): { recovered_bundles: number; pending_bundles: number; disk_backed: boolean } {
+    this.rebootCount += 1;
+    const recovered = this.queue.reloadFromDisk();
+    return {
+      recovered_bundles: recovered,
+      pending_bundles: this.queue.listPending().length,
+      disk_backed: Boolean(this.queue.storageFile),
+    };
   }
 
   registerNeighbour(other: NodeAgent): void {
@@ -416,6 +432,8 @@ export class NodeAgent {
       corrupted_bundles: corrupted,
       total_bundles: allBundles.length,
       total_jobs: jobs.length,
+      disk_backed: Boolean(this.queue.storageFile),
+      reboot_count: this.rebootCount,
       neighbours: Array.from(this.neighbours.keys()),
       bundles: allBundles.map((b) => b.toSummary()),
       jobs: jobs.map((j) => j.toDict()),

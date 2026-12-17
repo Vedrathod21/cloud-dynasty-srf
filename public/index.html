@@ -106,11 +106,12 @@
 
           <div class="stack-sm">
             <button class="btn btn-primary" id="btn-run-e2e" style="width:100%;">Run Full Pipeline</button>
+            <button class="btn btn-secondary" id="btn-run-resilient" style="width:100%;">Milestone-0 Resilient Demo (Fault + Reboot)</button>
             <div class="btn-group">
               <button class="btn btn-secondary" id="btn-mesh-submit" style="flex:1;">Submit to Phone</button>
               <button class="btn btn-secondary" id="btn-mesh-tick" style="flex:1;">Forward 1 Hop</button>
             </div>
-            <button class="btn btn-secondary btn-sm" id="btn-mesh-reset" style="width:100%;">Reset Mesh State</button>
+            <button class="btn btn-secondary btn-sm" id="btn-mesh-reset" style="width:100%;">Reset Mesh &amp; Disk Queues</button>
           </div>
         </aside>
 
@@ -118,7 +119,7 @@
           <div class="panel">
             <div class="panel-header">
               <h2 class="panel-title">Dual-Relay Sneakernet Mesh &amp; LEO Space Bridge</h2>
-              <div class="meta-line" id="topology-meta">Click any node to inspect or simulate relay disconnect</div>
+              <div class="meta-line" id="topology-meta">Disk-backed DTN queues · Click any node to toggle or cold-reboot</div>
             </div>
 
             <div class="topology-stage" id="topology-svg-container"></div>
@@ -127,7 +128,10 @@
 
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-top:4px;">
               <div id="selected-node-detail" class="meta-line"></div>
-              <button class="btn btn-secondary btn-sm" id="btn-toggle-node-online">Toggle Node Online</button>
+              <div class="btn-group">
+                <button class="btn btn-secondary btn-sm" id="btn-reboot-node">Cold Reboot Node</button>
+                <button class="btn btn-secondary btn-sm" id="btn-toggle-node-online">Toggle Node Online</button>
+              </div>
             </div>
           </div>
 
@@ -701,6 +705,31 @@
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">06. Complete 12-Team Development Organization &amp; Specialist Roles</h2>
+            <div class="segmented" id="team-dir-tabs" style="overflow-x:auto;max-width:100%;"></div>
+          </div>
+          <div id="team-dir-detail"></div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">07. Twenty Master Project Deliverables (Section 25)</h2>
+              <div class="meta-line">Research Prototype → Production Space Network</div>
+            </div>
+            <div class="stage-grid" id="deliverables-20-grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">08. Live Prometheus Telemetry (/metrics · Section 14)</h2>
+              <button class="btn btn-secondary btn-sm" id="btn-load-metrics">Scrape /metrics</button>
+            </div>
+            <pre class="log-box" id="prometheus-metrics-box" style="max-height:360px;">Click "Scrape /metrics" to inspect live Prometheus exposition counters and gauges.</pre>
           </div>
         </div>
       </div>

@@ -59,56 +59,86 @@ interface MeshState {
   history: string[];
 }
 
-function createMesh(): MeshState {
-  const remotePhone = new NodeAgent('remote-phone-01', {
-    role: 'edge_phone',
-    label: 'Remote Village Phone',
-    transport: 'BLE 5.3 + Wi-Fi Direct',
-    location: 'Spiti Valley · 4,270 m (Offline)',
-    battery_pct: 86,
-    storage_mb: 32768,
-    tier_rank: 0,
-  });
+const QUEUE_DATA_DIR = path.resolve(process.cwd(), 'data', 'queues');
 
-  const relayPrimary = new NodeAgent('relay-phone-02', {
-    role: 'relay_phone',
-    label: 'Primary Courier Phone',
-    transport: 'Wi-Fi Direct / MANET',
-    location: 'Kaza Supply Route (North)',
-    battery_pct: 78,
-    storage_mb: 65536,
-    tier_rank: 1,
-  });
+function createMesh(persistToDisk = false): MeshState {
+  const qPath = (id: string) =>
+    persistToDisk ? path.join(QUEUE_DATA_DIR, `${id}.json`) : undefined;
 
-  const relayBackup = new NodeAgent('relay-phone-03', {
-    role: 'relay_phone',
-    label: 'Alternate Relay (Linux)',
-    transport: 'Wi-Fi Mesh / BlueZ',
-    location: 'Tabo Ridge Trail (South)',
-    battery_pct: 64,
-    storage_mb: 131072,
-    tier_rank: 1,
-  });
+  const remotePhone = new NodeAgent(
+    'remote-phone-01',
+    {
+      role: 'edge_phone',
+      label: 'Remote Village Phone',
+      transport: 'BLE 5.3 + Wi-Fi Direct',
+      location: 'Spiti Valley · 4,270 m (Offline)',
+      battery_pct: 86,
+      storage_mb: 32768,
+      tier_rank: 0,
+    },
+    false,
+    qPath('remote-phone-01')
+  );
 
-  const satGateway = new NodeAgent('sat-gateway-01', {
-    role: 'sat_gateway',
-    label: 'Field Linux DTN Gateway',
-    transport: 'Wi-Fi LAN → Ka-Band Modem',
-    location: 'Regional Relief Outpost',
-    battery_pct: 96,
-    storage_mb: 512000,
-    tier_rank: 2,
-  });
+  const relayPrimary = new NodeAgent(
+    'relay-phone-02',
+    {
+      role: 'relay_phone',
+      label: 'Primary Courier Phone',
+      transport: 'Wi-Fi Direct / MANET',
+      location: 'Kaza Supply Route (North)',
+      battery_pct: 78,
+      storage_mb: 65536,
+      tier_rank: 1,
+    },
+    false,
+    qPath('relay-phone-02')
+  );
 
-  const leoSat = new NodeAgent('leo-sat-bridge', {
-    role: 'leo_satellite',
-    label: 'LEO Satellite Relay',
-    transport: 'Ka/Ku Space Link (550 km)',
-    location: 'Low Earth Orbit · Pass Window',
-    battery_pct: 100,
-    storage_mb: 1024000,
-    tier_rank: 3,
-  });
+  const relayBackup = new NodeAgent(
+    'relay-phone-03',
+    {
+      role: 'relay_phone',
+      label: 'Alternate Relay (Linux)',
+      transport: 'Wi-Fi Mesh / BlueZ',
+      location: 'Tabo Ridge Trail (South)',
+      battery_pct: 64,
+      storage_mb: 131072,
+      tier_rank: 1,
+    },
+    false,
+    qPath('relay-phone-03')
+  );
+
+  const satGateway = new NodeAgent(
+    'sat-gateway-01',
+    {
+      role: 'sat_gateway',
+      label: 'Field Linux DTN Gateway',
+      transport: 'Wi-Fi LAN → Ka-Band Modem',
+      location: 'Regional Relief Outpost',
+      battery_pct: 96,
+      storage_mb: 512000,
+      tier_rank: 2,
+    },
+    false,
+    qPath('sat-gateway-01')
+  );
+
+  const leoSat = new NodeAgent(
+    'leo-sat-bridge',
+    {
+      role: 'leo_satellite',
+      label: 'LEO Satellite Relay',
+      transport: 'Ka/Ku Space Link (550 km)',
+      location: 'Low Earth Orbit · Pass Window',
+      battery_pct: 100,
+      storage_mb: 1024000,
+      tier_rank: 3,
+    },
+    false,
+    qPath('leo-sat-bridge')
+  );
 
   const gpuFarm = new NodeAgent(
     'ground-gpu-farm',
@@ -121,7 +151,8 @@ function createMesh(): MeshState {
       storage_mb: 8192000,
       tier_rank: 4,
     },
-    true
+    true,
+    qPath('ground-gpu-farm')
   );
 
   // Dual-relay mesh graph for automatic alternate return-path failover
@@ -137,12 +168,12 @@ function createMesh(): MeshState {
     ticks: 0,
     enforceSatelliteWindow: false,
     history: [
-      'Mesh online: remote-phone-01 ↔ (relay-phone-02 | relay-phone-03) ↔ sat-gateway-01 ↔ leo-sat-bridge ↔ ground-gpu-farm',
+      'Mesh online (disk-backed DTN queues): remote-phone-01 ↔ (relay-phone-02 | relay-phone-03) ↔ sat-gateway-01 ↔ leo-sat-bridge ↔ ground-gpu-farm',
     ],
   };
 }
 
-let mesh = createMesh();
+let mesh = createMesh(true);
 let satEmulator: SatelliteLinkEmulator = createLeoEmulator(false, 650.0, 0.02);
 satEmulator.start();
 
@@ -420,6 +451,24 @@ app.post('/api/v1/mesh/node/:nodeId/toggle', (req: Request, res: Response) => {
   res.json(meshSnapshot());
 });
 
+app.post('/api/v1/mesh/node/:nodeId/reboot', (req: Request, res: Response) => {
+  const node = mesh.nodes.find((n) => n.nodeId === String(req.params.nodeId));
+  if (!node) {
+    res.status(404).json({ detail: 'Node not found' });
+    return;
+  }
+  const result = node.simulateColdReboot();
+  pushLog(
+    `[Cold Reboot] ${node.nodeId} restarted — rehydrated ${result.recovered_bundles} bundle(s) (${result.pending_bundles} pending) from atomic disk queue`
+  );
+  res.json({
+    node_id: node.nodeId,
+    reboot_count: node.rebootCount,
+    ...result,
+    mesh: meshSnapshot(),
+  });
+});
+
 app.post('/api/v1/mesh/submit', (req: Request, res: Response) => {
   const prompt =
     typeof req.body?.prompt === 'string' && req.body.prompt.trim()
@@ -522,8 +571,82 @@ app.post('/api/v1/mesh/run-e2e', (req: Request, res: Response) => {
   });
 });
 
+// Section 20 & 26: Milestone-0 Resilient E2E Demo (mid-flight relay disconnect + gateway cold reboot survival)
+app.post('/api/v1/mesh/run-resilient-demo', (req: Request, res: Response) => {
+  const prompt =
+    typeof req.body?.prompt === 'string' && req.body.prompt.trim()
+      ? req.body.prompt.trim()
+      : 'Himalayan relief camp microgrid and medical drone landing pad at sunrise, photorealistic';
+  const jobType = parseWorkload(req.body?.job_type);
+  const width = clampDim(req.body?.width, 640);
+  const height = clampDim(req.body?.height, 480);
+
+  const [remotePhone, relayPrimary, , satGateway] = mesh.nodes;
+  const prevPrimaryOnline = relayPrimary.online;
+  const steps: string[] = [];
+
+  // 1. Submit on offline phone
+  const { job, bundle } = remotePhone.submitJob({
+    prompt,
+    job_type: jobType,
+    width,
+    height,
+    priority: 'high',
+    chunkSize: 512,
+  });
+  steps.push(`1. Packaged ${job.job_id} on remote-phone-01 (${bundle.chunks.length} SHA-256 chunks, AES-256-GCM + Ed25519)`);
+  pushLog(`[Milestone-0 Demo] Starting resilient workflow for ${job.job_id}`);
+
+  // 2. Simulate primary courier disconnect before first hop -> forces alternate path via relay-phone-03
+  relayPrimary.online = false;
+  steps.push('2. Fault Injected: relay-phone-02 went OFFLINE → auto-rerouting through backup relay-phone-03');
+  pushLog('[Milestone-0 Demo] Fault injected: relay-phone-02 OFFLINE — failover to relay-phone-03');
+
+  // Advance 2 hops so bundle reaches sat-gateway-01
+  advanceOneHop();
+  advanceOneHop();
+
+  // 3. Simulate cold Linux gateway reboot while bundle sits in sat-gateway-01 durable queue
+  const rebootInfo = satGateway.simulateColdReboot();
+  steps.push(
+    `3. Fault Injected: sat-gateway-01 COLD REBOOT → recovered ${rebootInfo.recovered_bundles} bundle(s) (${rebootInfo.pending_bundles} pending) from disk queue`
+  );
+  pushLog(
+    `[Milestone-0 Demo] sat-gateway-01 cold reboot survived — ${rebootInfo.pending_bundles} pending bundle(s) reloaded from disk`
+  );
+
+  // 4. Complete remaining hops (LEO uplink → Hybrid GPU Farm → compressed encrypted downlink → return via relay-phone-03)
+  for (let i = 0; i < 16; i++) {
+    const moved = advanceOneHop();
+    const cur = remotePhone.jobs.get(job.job_id);
+    if (cur && cur.state === JobState.DELIVERED) break;
+    if (moved === 0) break;
+  }
+
+  // Restore primary relay state cleanly
+  relayPrimary.online = prevPrimaryOnline;
+
+  const finalJob = remotePhone.jobs.get(job.job_id);
+  steps.push(
+    finalJob && finalJob.state === JobState.DELIVERED
+      ? `4. Delivered & AES-256-GCM verified on remote-phone-01 (SHA-256 ${String(finalJob.result_hash).slice(0, 14)})`
+      : '4. Held in DTN queue (check satellite contact window setting)'
+  );
+
+  res.json({
+    verified: Boolean(finalJob && finalJob.state === JobState.DELIVERED),
+    gateway_reboot_recovered: rebootInfo.recovered_bundles,
+    steps,
+    job: finalJob ? finalJob.toDict() : job.toDict(),
+    mesh: meshSnapshot(),
+  });
+});
+
 app.post('/api/v1/mesh/reset', (_req: Request, res: Response) => {
-  mesh = createMesh();
+  for (const node of mesh.nodes) {
+    node.queue.clear();
+  }
+  mesh = createMesh(true);
   res.json(meshSnapshot());
 });
 
@@ -981,6 +1104,95 @@ app.get('/api/v1/intelligence/report.pdf', async (_req: Request, res: Response) 
   } catch (err) {
     res.status(500).json({ detail: err instanceof Error ? err.message : 'PDF generation failed' });
   }
+});
+
+// --- Section 14 Unified Monitoring & Prometheus /metrics Exposition ---
+
+app.get('/api/v1/observability/summary', (_req: Request, res: Response) => {
+  const ctx = collectLiveSystemContext();
+  const sat = satEmulator.status();
+  const workers = gpuCluster.map((w) => ({
+    worker_id: w.worker_id,
+    tier: w.tier,
+    gpu_model: w.gpu_model,
+    status: w.status,
+    vram_gb: w.vram_gb,
+    utilization_pct: w.utilization_pct,
+    temp_c: w.status === 'offline' ? 28 : w.status === 'busy' ? 74 : 41,
+    jobs_completed: w.jobs_completed,
+    total_cost_usd: w.total_cost_usd,
+  }));
+  res.json({
+    network: {
+      connected_devices: ctx.onlineNodes,
+      offline_devices: ctx.totalNodes - ctx.onlineNodes,
+      pending_queue_bundles: ctx.pendingBundles,
+      corrupted_bundles: ctx.corruptedBundles,
+      disk_backed_queues: mesh.nodes.filter((n) => Boolean(n.queue.storageFile)).length,
+      total_node_reboots: mesh.nodes.reduce((sum, n) => sum + n.rebootCount, 0),
+    },
+    satellite: {
+      link_up: sat.link_up,
+      uplink_kbps: sat.uplink_kbps,
+      downlink_kbps: sat.downlink_kbps,
+      latency_ms: sat.base_latency_ms,
+      packet_loss: sat.packet_loss,
+      packets_delivered: sat.stats.packets_delivered,
+      packets_held: sat.stats.packets_rejected_no_contact,
+    },
+    gpu_cluster: workers,
+    project: {
+      total_jobs: ctx.totalJobs,
+      delivered_jobs: ctx.deliveredJobs,
+      cloud_spend_usd: ctx.totalCloudSpendUsd,
+      total_vram_gb: ctx.totalVramGb,
+    },
+  });
+});
+
+app.get('/metrics', (_req: Request, res: Response) => {
+  const ctx = collectLiveSystemContext();
+  const sat = satEmulator.status();
+  const lines = [
+    '# HELP srf_mesh_nodes_online Number of online sneakernet DTN mesh nodes',
+    '# TYPE srf_mesh_nodes_online gauge',
+    `srf_mesh_nodes_online ${ctx.onlineNodes}`,
+    '# HELP srf_mesh_nodes_total Total configured sneakernet DTN mesh nodes',
+    '# TYPE srf_mesh_nodes_total gauge',
+    `srf_mesh_nodes_total ${ctx.totalNodes}`,
+    '# HELP srf_dtn_pending_bundles Currently queued pending BPv7 bundles across mesh',
+    '# TYPE srf_dtn_pending_bundles gauge',
+    `srf_dtn_pending_bundles ${ctx.pendingBundles}`,
+    '# HELP srf_satellite_link_up Satellite LEO contact window state (1=open, 0=blackout)',
+    '# TYPE srf_satellite_link_up gauge',
+    `srf_satellite_link_up ${sat.link_up ? 1 : 0}`,
+    '# HELP srf_satellite_uplink_kbps Configured LEO satellite uplink throughput in kbps',
+    '# TYPE srf_satellite_uplink_kbps gauge',
+    `srf_satellite_uplink_kbps ${sat.uplink_kbps}`,
+    '# HELP srf_satellite_downlink_kbps Configured LEO satellite downlink throughput in kbps',
+    '# TYPE srf_satellite_downlink_kbps gauge',
+    `srf_satellite_downlink_kbps ${sat.downlink_kbps}`,
+    '# HELP srf_jobs_delivered_total End-to-end verified jobs delivered to edge phones',
+    '# TYPE srf_jobs_delivered_total counter',
+    `srf_jobs_delivered_total ${ctx.deliveredJobs}`,
+    '# HELP srf_cloud_gpu_spend_usd Cumulative estimated cloud GPU spillover cost in USD',
+    '# TYPE srf_cloud_gpu_spend_usd counter',
+    `srf_cloud_gpu_spend_usd ${ctx.totalCloudSpendUsd}`,
+    '# HELP srf_gpu_worker_utilization_pct Live GPU worker utilization percentage',
+    '# TYPE srf_gpu_worker_utilization_pct gauge',
+    ...gpuCluster.map(
+      (w) =>
+        `srf_gpu_worker_utilization_pct{worker="${w.worker_id}",tier="${w.tier}",model="${w.gpu_model}"} ${w.utilization_pct}`
+    ),
+    '# HELP srf_gpu_worker_vram_gb GPU worker total VRAM capacity in GB',
+    '# TYPE srf_gpu_worker_vram_gb gauge',
+    ...gpuCluster.map(
+      (w) =>
+        `srf_gpu_worker_vram_gb{worker="${w.worker_id}",tier="${w.tier}"} ${w.vram_gb}`
+    ),
+  ];
+  res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+  res.send(`${lines.join('\n')}\n`);
 });
 
 // Static web console

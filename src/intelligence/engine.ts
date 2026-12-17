@@ -660,10 +660,10 @@ export function runIndependentAudit(ctx: LiveSystemContext, energy: EnergyAnalys
     {
       id: 'AUD-ARCH-01',
       domain: 'Architecture',
-      severity: 'HIGH',
-      title: 'In-Memory Prototype Queues Require SQLite/Room Persistence for Field Deployment',
-      observation: 'The current Node.js web prototype stores DTN queues and job manifests in memory for fast simulation; a process reboot clears queued bundles.',
-      recommendation: 'In Milestone 3 (Android Kotlin + Linux daemon), persist all BPv7 bundles and chunk offsets in WAL-mode SQLite / Android Room.',
+      severity: 'LOW',
+      title: 'Atomic Disk-Backed DTN Queues Active — Upgrade to SQLite/Room for Multi-GB Android Field Nodes',
+      observation: 'Live mesh nodes now persist BPv7 bundle queues atomically to disk (data/queues/*.json) and survive simulated gateway reboots.',
+      recommendation: 'For multi-gigabyte video/3D field deployments in Milestone 3, migrate queue storage to WAL-mode SQLite / Android Room with bounded eviction quotas.',
       live_triggered: false,
     },
     {

@@ -5,6 +5,8 @@
  */
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { DeviceIdentity, contentHash } from '../security/identity.js';
 
 export enum BundleStatus {
@@ -338,9 +340,55 @@ export function createBundle(params: {
 
 export class PersistentQueue {
   private readonly store = new Map<string, BundleDict>();
+  readonly storageFile: string | null;
+
+  constructor(storageFile?: string) {
+    this.storageFile = storageFile ?? null;
+    if (this.storageFile) {
+      this.reloadFromDisk();
+    }
+  }
+
+  private persist(): void {
+    if (!this.storageFile) return;
+    const dir = path.dirname(this.storageFile);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const payload = JSON.stringify(Array.from(this.store.values()), null, 0);
+    const tmp = `${this.storageFile}.tmp`;
+    fs.writeFileSync(tmp, payload, 'utf-8');
+    fs.renameSync(tmp, this.storageFile);
+  }
+
+  /**
+   * Simulates a cold node/gateway reboot: wipes in-memory state and rehydrates
+   * every queued BPv7 bundle atomically from durable disk storage.
+   */
+  reloadFromDisk(): number {
+    this.store.clear();
+    if (!this.storageFile || !fs.existsSync(this.storageFile)) {
+      return 0;
+    }
+    try {
+      const raw = fs.readFileSync(this.storageFile, 'utf-8');
+      const items = JSON.parse(raw) as BundleDict[];
+      if (Array.isArray(items)) {
+        for (const item of items) {
+          if (item && typeof item.bundle_id === 'string') {
+            this.store.set(item.bundle_id, item);
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupt/empty file on first boot
+    }
+    return this.store.size;
+  }
 
   put(bundle: Bundle): void {
     this.store.set(bundle.bundle_id, bundle.toDict());
+    this.persist();
   }
 
   get(bundleId: string): Bundle | null {
@@ -373,9 +421,17 @@ export class PersistentQueue {
 
   delete(bundleId: string): void {
     this.store.delete(bundleId);
+    this.persist();
   }
 
   clear(): void {
     this.store.clear();
+    if (this.storageFile && fs.existsSync(this.storageFile)) {
+      try {
+        fs.unlinkSync(this.storageFile);
+      } catch {
+        // ignore cleanup failure
+      }
+    }
   }
 }

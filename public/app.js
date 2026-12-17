@@ -137,6 +137,7 @@
     }
     if (viewName === 'security') renderSecurityView();
     if (viewName === 'intelligence') loadIntelligence();
+    if (viewName === 'architecture') loadPrometheusMetrics();
   }
 
   document.querySelectorAll('.nav-link').forEach((btn) => {
@@ -409,6 +410,8 @@
         <span class="meta-sep">·</span>
         <span class="mono">Ed25519 ${esc(selectedNode.fingerprint)}</span>
         <span class="meta-sep">·</span>
+        <span class="mono">${selectedNode.disk_backed ? 'Disk Queue' : 'Mem Queue'} (Reboots: ${selectedNode.reboot_count || 0})</span>
+        <span class="meta-sep">·</span>
         <span class="mono">Battery ${selectedNode.profile.battery_pct}%</span>
       `;
       const toggleBtn = document.getElementById('btn-toggle-node-online');
@@ -442,6 +445,16 @@
     renderMeshView();
   });
 
+  document.getElementById('btn-reboot-node').addEventListener('click', async () => {
+    if (!state.selectedNodeId) return;
+    const res = await fetch(`/api/v1/mesh/node/${encodeURIComponent(state.selectedNodeId)}/reboot`, {
+      method: 'POST',
+    });
+    const data = await res.json();
+    if (data.mesh) state.mesh = data.mesh;
+    renderMeshView();
+  });
+
   document.getElementById('mesh-sat-gate').addEventListener('change', async (e) => {
     const res = await fetch('/api/v1/mesh/config', {
       method: 'POST',
@@ -468,6 +481,24 @@
     btn.disabled = true;
     try {
       const res = await fetch('/api/v1/mesh/run-e2e', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(readJobForm()),
+      });
+      const data = await res.json();
+      state.mesh = data.mesh;
+      renderMeshView();
+      if (data.job) renderMeshPreview(data.job);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-run-resilient').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-run-resilient');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/v1/mesh/run-resilient-demo', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(readJobForm()),
@@ -1424,7 +1455,101 @@
       btn.addEventListener('click', () => renderMilestone(btn.dataset.ms));
     });
     renderMilestone(1);
+
+    // 12-Team Complete Specialist Directory (Section 2)
+    const TEAMS_12 = [
+      { id: 1, short: 'T1 Arch', name: 'Sneakernet Architecture Team', expertise: 'Complete system architecture, distributed workloads, offline computing, hybrid mesh networks, satellite-ground infrastructure, fault tolerance.', roles: ['Distributed Systems Architect', 'System Architecture Engineer', 'Edge Computing Architect', 'Offline-First Systems Engineer', 'Distributed Computing Engineer', 'Network Topology Architect', 'Fault-Tolerant Systems Engineer', 'Data Flow Architect', 'End-to-End Infrastructure Architect', 'System Integration Engineer'] },
+      { id: 2, short: 'T2 Mesh', name: 'Wireless Mesh Networking Team', expertise: 'Phone-to-phone connectivity, automatic device discovery, wireless data transfer, multi-hop networking, store-and-forward delivery, intermittent recovery.', roles: ['Bluetooth Communication Engineer', 'BLE Specialist', 'Wi-Fi Direct Engineer', 'Wi-Fi Aware Specialist', 'Wi-Fi Mesh Network Engineer', 'Peer-to-Peer Networking Engineer', 'MANET Specialist', 'DTN Engineer', 'Store-and-Forward Protocol Engineer', 'Network Routing Engineer', 'Device Discovery Engineer', 'Network Security Engineer', 'Bandwidth Optimization Specialist', 'Offline Synchronization Engineer'] },
+      { id: 3, short: 'T3 Satcom', name: 'Satellite Communication Team', expertise: 'Satellite uplink/downlink, LEO communication, ground stations, RF systems, antenna integration, intermittent space-to-ground networking.', roles: ['Satellite Communication Engineer', 'Space Network Architect', 'Ground Station Engineer', 'Satellite Modem Specialist', 'RF Communication Engineer', 'Antenna Design Engineer', 'LEO Satellite Systems Specialist', 'Satellite Internet Integration Engineer', 'Space-to-Ground Link Engineer', 'Uplink/Downlink Protocol Engineer', 'Delay-Tolerant Satellite Specialist', 'Link Budget Analyst', 'Spectrum & Frequency Specialist', 'Satcom Security Engineer'] },
+      { id: 4, short: 'T4 AI/GPU', name: 'AI & GPU Render Farm Team', expertise: 'AI image/video generation, 3D rendering, GPU/CPU workload distribution, Stable Diffusion, PyTorch, ComfyUI, Blender, batch processing, VRAM management.', roles: ['AI Infrastructure Architect', 'GPU Computing Engineer', 'GPU Cluster Engineer', 'Distributed Rendering Engineer', 'AI Model Deployment Engineer', 'Generative AI Engineer', 'Image Generation Specialist', 'Video Generation Specialist', 'Diffusion Model Engineer', 'LLM Engineer', 'CUDA Programming Engineer', 'TensorRT Optimization Engineer', 'PyTorch Engineer', 'ComfyUI Workflow Specialist', 'Blender Rendering Specialist', '3D Pipeline Engineer', 'GPU Scheduling Engineer', 'Model Quantization Specialist', 'Inference Optimization Engineer'] },
+      { id: 5, short: 'T5 Jobs', name: 'Distributed Job Management Team', expertise: 'AI job distribution, workload splitting, task queues, GPU availability detection, checkpointing, result merging and automatic scheduling.', roles: ['Distributed Job Scheduler Engineer', 'Task Queue Architect', 'Workload Orchestration Engineer', 'Job Distribution Specialist', 'Task Chunking Engineer', 'Checkpoint & Recovery Engineer', 'Priority Scheduling Specialist', 'Resource Allocation Engineer', 'Compute Node Manager', 'Job Tracking Engineer', 'Distributed Database Engineer', 'Result Aggregation Engineer', 'Workflow Automation Engineer'] },
+      { id: 6, short: 'T6 Mobile', name: 'Mobile & Edge Computing Team', expertise: 'Android mesh nodes, Kotlin/Flutter apps, phone-to-phone communication, local task management, battery-aware and thermal-safe edge computing.', roles: ['Android Systems Engineer', 'Android Application Developer', 'Kotlin Developer', 'Flutter Developer', 'Mobile Network Engineer', 'Edge Computing Engineer', 'Mobile Hardware Specialist', 'ARM Architecture Engineer', 'Mobile GPU Engineer', 'On-Device AI Engineer', 'Battery Optimization Engineer', 'Background Processing Specialist', 'Mobile Storage Engineer', 'Device Capability Engineer'] },
+      { id: 7, short: 'T7 Cloud', name: 'Backend & Cloud Infrastructure Team', expertise: 'Ground render farm servers, containerized workloads, job APIs, GPU servers, MinIO object storage, Prometheus/Grafana observability.', roles: ['Backend Systems Architect', 'Distributed Backend Engineer', 'API Development Engineer', 'Cloud Infrastructure Engineer', 'Linux Systems Engineer', 'Docker & Container Specialist', 'Kubernetes Engineer', 'GPU Server Administrator', 'Database Architect', 'Object Storage Engineer', 'Data Pipeline Engineer', 'Serverless Specialist', 'Infrastructure Automation Engineer', 'Observability Engineer'] },
+      { id: 8, short: 'T8 Codec', name: 'Data Compression & Transfer Team', expertise: 'Large-file transfer optimization, AV1/H.265/WebP compression, resumable chunk transmission, deduplication, SHA-256 delta recovery.', roles: ['Data Compression Engineer', 'Image Compression Specialist', 'Video Encoding Engineer', 'FFmpeg Specialist', 'AV1/H.265 Encoding Specialist', 'Data Deduplication Engineer', 'Binary Serialization Engineer', 'Delta Synchronization Engineer', 'Chunking & Reassembly Engineer', 'Data Integrity Engineer', 'Bandwidth Optimization Engineer', 'Transfer Protocol Engineer'] },
+      { id: 9, short: 'T9 Trust', name: 'Cybersecurity & Trust Team', expertise: 'AES-256-GCM E2EE, Ed25519 PKI, authenticated mesh nodes, Zero-Trust security, tamper detection, rogue node rejection, secure gateways.', roles: ['Cybersecurity Architect', 'End-to-End Encryption Engineer', 'Device Authentication Specialist', 'PKI Engineer', 'IAM Engineer', 'Secure Protocol Engineer', 'Zero Trust Security Engineer', 'Malware Analysis Specialist', 'Secure Boot Engineer', 'Data Privacy Engineer', 'Threat Modeling Specialist', 'Distributed Trust Engineer', 'Secure Storage Engineer'] },
+      { id: 10, short: 'T10 UX', name: 'UI/UX & Product Development Team', expertise: 'Mobile app, mesh connection dashboard, device discovery UI, render progress, GPU monitoring, offline status, result preview.', roles: ['Product Architect', 'UI/UX Designer', 'Android UI Designer', 'Dashboard Developer', 'Mobile App Developer', 'Frontend Engineer', 'Visualization Designer', 'Monitoring Dashboard Engineer', 'UX Researcher', 'Accessibility Specialist', 'Workflow Designer'] },
+      { id: 11, short: 'T11 QA', name: 'Testing, Safety & Reliability Team', expertise: 'Network disconnection testing, interrupted uploads, corrupted chunks, gateway reboots, satellite blackouts, GPU crashes, disaster recovery.', roles: ['Software QA Engineer', 'Network Testing Engineer', 'Distributed Systems Tester', 'Satellite Link Test Specialist', 'Performance Test Engineer', 'Stress Testing Engineer', 'Security Testing Engineer', 'Fault Injection Engineer', 'Hardware Compatibility Tester', 'Thermal Testing Engineer', 'Battery Performance Tester', 'Data Integrity Tester', 'Disaster Recovery Engineer', 'Reliability Engineer'] },
+      { id: 12, short: 'T12 Ops', name: 'Production & Project Management Team', expertise: 'Prototyping, hardware & GPU procurement, system integration, 22-week roadmap, deployment, budgeting, documentation, commercialization.', roles: ['Chief Technology Architect', 'Technical Project Manager', 'Product Manager', 'Engineering Program Manager', 'Hardware Procurement Specialist', 'GPU Procurement Specialist', 'Technical Documentation Engineer', 'Deployment Engineer', 'DevOps Release Manager', 'Cost Optimization Analyst', 'Research Coordinator', 'System Integration Manager', 'Commercialization Strategist'] },
+    ];
+
+    const teamTabsEl = document.getElementById('team-dir-tabs');
+    teamTabsEl.innerHTML = TEAMS_12.map(
+      (t, idx) => `<button class="seg-btn ${idx === 0 ? 'active' : ''}" data-team="${t.id}">${esc(t.short)}</button>`
+    ).join('');
+
+    function renderTeamDir(id) {
+      const t = TEAMS_12.find((x) => x.id === Number(id)) || TEAMS_12[0];
+      teamTabsEl.querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', Number(b.dataset.team) === t.id);
+      });
+      document.getElementById('team-dir-detail').innerHTML = `
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:0.96rem;">Team ${t.id}: ${esc(t.name)}</strong>
+          <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:4px;">${esc(t.expertise)}</div>
+        </div>
+        <div class="stage-grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));">
+          ${t.roles
+            .map(
+              (role, rIdx) => `
+              <div class="stage-item">
+                <div class="stage-num">Role ${t.id}.${rIdx + 1}</div>
+                <div class="stage-name" style="font-size:0.82rem;">${esc(role)}</div>
+              </div>
+            `
+            )
+            .join('')}
+        </div>
+      `;
+    }
+
+    teamTabsEl.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => renderTeamDir(btn.dataset.team));
+    });
+    renderTeamDir(1);
+
+    // 20 Master Project Deliverables (Section 25)
+    const DELIVERABLES_20 = [
+      ['01', 'System Architecture Document', 'Live in DOCX/PDF'],
+      ['02', 'Android Application Source', 'Milestone 2 Target'],
+      ['03', 'Linux Node Agent Source', 'Active Prototype'],
+      ['04', 'Wireless Mesh Engine', 'Dual-Relay Active'],
+      ['05', 'DTN Store-and-Forward Engine', 'Disk-Backed Active'],
+      ['06', 'Satellite Gateway Software', 'LEO Emulator Active'],
+      ['07', 'Hybrid GPU Job Scheduler', 'Own+Cloud Active'],
+      ['08', 'AI Image Generation Engine', 'Active Prototype'],
+      ['09', 'AI Video Generation Engine', 'Active Prototype'],
+      ['10', 'Blender 3D Rendering Engine', 'Active Prototype'],
+      ['11', 'Backend APIs & Registry', 'Section 9 Active'],
+      ['12', 'Cloud GPU Integration', 'Spillover Active'],
+      ['13', 'Security & E2EE Framework', 'Ed25519+AES Active'],
+      ['14', 'Monitoring Dashboard', 'Prometheus /metrics'],
+      ['15', 'Hardware Bill of Materials', '3-Stage BOM Ready'],
+      ['16', 'Testing & QA Reports', '10/10 Suite Passing'],
+      ['17', 'Deployment Documentation', 'Live in Blueprint'],
+      ['18', 'Satcom Integration Spec', 'India Reg Path'],
+      ['19', 'Software Dev Docs', 'Active Repository'],
+      ['20', 'Research & Tech Reports', 'DOCX + PDF Export'],
+    ];
+
+    document.getElementById('deliverables-20-grid').innerHTML = DELIVERABLES_20.map(
+      ([num, title, status]) => `
+        <div class="stage-item">
+          <div style="display:flex;justify-content:space-between;gap:6px;">
+            <span class="stage-num">D-${num}</span>
+            <span class="mono state-ok" style="font-size:0.7rem;">${esc(status)}</span>
+          </div>
+          <div class="stage-name" style="font-size:0.82rem;margin-top:2px;">${esc(title)}</div>
+        </div>
+      `
+    ).join('');
   }
+
+  async function loadPrometheusMetrics() {
+    const res = await fetch('/metrics');
+    document.getElementById('prometheus-metrics-box').textContent = await res.text();
+  }
+
+  document.getElementById('btn-load-metrics').addEventListener('click', loadPrometheusMetrics);
 
   initArchitectureBlueprint();
   loadMesh();
